@@ -22,7 +22,8 @@ form above works.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Iterable, Mapping, Optional
+import sys
+from typing import Any, Dict, Iterable, Mapping, Optional, Union
 
 from .client import (
     Client,
@@ -44,10 +45,29 @@ from .otel import (
 )
 from .otel_mapping import DEFAULT_CONTENT_MAX_BYTES
 
-# Library convention: attach a NullHandler so we emit nothing unless the host
-# app configures logging. Notices (e.g. part rotation) go to the "wizardflow"
-# logger; opt in with logging.getLogger("wizardflow").setLevel(logging.INFO).
-logging.getLogger(Logging.LOGGER_NAME).addHandler(logging.NullHandler())
+
+class _FallbackHandler(logging.Handler):
+    """Warnings to stderr while the host app has no logging set up.
+
+    Recording mistakes are only ever warnings, so hiding them would leave an
+    empty trace as the sole clue. Any handler of the app's takes over.
+    """
+
+    def emit(self, record: logging.LogRecord) -> None:
+        own = logging.getLogger(Logging.LOGGER_NAME).handlers
+        if logging.getLogger().handlers or len(own) > 1:
+            return
+        try:
+            print(self.format(record), file=sys.stderr)
+        except Exception:  # noqa: BLE001 - e.g. no stderr under pythonw
+            pass
+
+
+# Notices (e.g. part rotation) are INFO on the "wizardflow" logger and need the
+# app's own logging setup; warnings and errors reach stderr without one.
+_fallback_handler = _FallbackHandler(logging.WARNING)
+_fallback_handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
+logging.getLogger(Logging.LOGGER_NAME).addHandler(_fallback_handler)
 
 
 def _installed_version() -> str:
@@ -288,10 +308,11 @@ def end_message(
     title: Optional[str] = None,
     meta: Optional[Dict[str, Any]] = None,
     *,
+    error: Union[BaseException, str, None] = None,
     otel_attributes: Optional[Mapping[str, Any]] = None,
 ) -> Optional[str]:
     return get_default().end_message(
-        id, title=title, meta=meta, otel_attributes=otel_attributes
+        id, title=title, meta=meta, error=error, otel_attributes=otel_attributes
     )
 
 

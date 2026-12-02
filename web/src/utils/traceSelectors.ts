@@ -1,5 +1,6 @@
 import type {
   AgentTraceEdge,
+  AgentTraceError,
   AgentTraceFile,
   AgentTraceMessage,
   AgentTraceNode,
@@ -69,6 +70,39 @@ export function visibleGraph(trace: AgentTraceFile): {
       (e) => !hidden.has(e.source) && !hidden.has(e.target)
     ),
   };
+}
+
+/** A step's or message's error, or undefined when a file holds something else. */
+export function recordedError(
+  error: AgentTraceError | undefined
+): AgentTraceError | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  return {
+    type: typeof error.type === "string" && error.type ? error.type : "error",
+    message: typeof error.message === "string" ? error.message : "",
+  };
+}
+
+/** One line of text for an error: "type: message". */
+export function errorText({ type, message }: AgentTraceError): string {
+  return message ? `${type}: ${message}` : type;
+}
+
+/**
+ * Nodes whose latest visit up to the playhead failed, with that visit's error.
+ * A later successful visit clears it, so a retried node recovers on screen.
+ */
+export function nodeErrorsAtStep(
+  steps: AgentTraceStep[],
+  currentStepIndex: number
+): Map<string, AgentTraceError> {
+  const errors = new Map<string, AgentTraceError>();
+  for (const step of steps.slice(0, currentStepIndex + 1)) {
+    const error = recordedError(step.error);
+    if (error) errors.set(step.nodeId, error);
+    else errors.delete(step.nodeId);
+  }
+  return errors;
 }
 
 /** Parse an ISO timestamp to epoch ms; undated/invalid steps sort to the end. */

@@ -48,13 +48,16 @@ trace = wizardflow.init(
     nodes=["generator"],
 )
 
-with trace.node("msg-1", "generator") as node:
-    node.log_input(prompt)
-    node.log_output(response)
+with trace.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(prompt)
+        node.log_output(response)
 
-trace_path = trace.end_message("msg-1")  # appends to the trace
-print(trace_path)                       # run__<timestamp>.jsonl
+print(trace.current_path)  # run__<timestamp>.jsonl
 ```
+
+Leaving the `workflow()` block appends the run to the trace, also when your code
+raises.
 
 OpenTelemetry export is optional: WizardFlow can project the same node
 executions to OTLP-compatible observability platforms while retaining JSONL as

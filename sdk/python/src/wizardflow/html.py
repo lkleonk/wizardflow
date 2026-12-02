@@ -17,6 +17,7 @@ from html import escape
 from typing import Any, Dict, List
 
 from ._render import classify_value, meta_text, short_time
+from .errors import error_text
 
 # Inline stylesheet — kept here so the output is a single self-contained file.
 # System colors + `color-scheme` give a free light/dark mode that follows the OS.
@@ -69,6 +70,7 @@ pre {
   overflow-x: auto; margin: 0;
 }
 pre code { background: none; padding: 0; }
+.error { border-left: 3px solid #d32f2f; padding-left: .7rem; }
 """
 
 
@@ -153,17 +155,26 @@ def _message_html(message: Dict[str, Any]) -> str:
             for key, value in meta.items()
         )
         parts.append(f'<p class="msg-meta">{pairs}</p>')
+    parts += _error_html(message)
     for step in message.get("steps") or []:
         node = escape(str(step.get("nodeId", "")))
         clock = short_time(step.get("timestamp", ""))
         heading = node + (f' <span class="time">· {escape(clock)}</span>' if clock else "")
         parts.append('<section class="step">')
         parts.append(f"<h3>{heading}</h3>")
+        parts += _error_html(step)
         for payload in step.get("payloads") or []:
             parts.append(_payload_html(payload.get("label", ""), payload.get("value")))
         parts.append("</section>")
     parts.append("</section>")
     return "\n".join(parts)
+
+
+def _error_html(record: Dict[str, Any]) -> List[str]:
+    text = error_text(record.get("error"))
+    if text is None:
+        return []
+    return [f'<div class="error">{_payload_html("Error", text)}</div>']
 
 
 def _payload_html(label: str, value: Any) -> str:

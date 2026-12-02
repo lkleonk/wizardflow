@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ._render import classify_value, meta_text, short_time
+from .errors import error_text
 
 
 def render_markdown(
@@ -87,13 +88,20 @@ def _message_blocks(message: Dict[str, Any]) -> List[str]:
         blocks.append(
             " · ".join(f"**{key}**: {meta_text(value)}" for key, value in meta.items())
         )
+    blocks += _error_blocks(message)
     for step in message.get("steps") or []:
         node = step.get("nodeId", "")
         clock = short_time(step.get("timestamp", ""))
         blocks.append(f"### {node} · {clock}" if clock else f"### {node}")
+        blocks += _error_blocks(step)
         for payload in step.get("payloads") or []:
             blocks.append(_payload_block(payload.get("label", ""), payload.get("value")))
     return blocks
+
+
+def _error_blocks(record: Dict[str, Any]) -> List[str]:
+    text = error_text(record.get("error"))
+    return [] if text is None else [_payload_block("Error", text)]
 
 
 def _payload_block(label: str, value: Any) -> str:

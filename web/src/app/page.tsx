@@ -54,8 +54,11 @@ import {
 import {
   deltaMsAtStep,
   elapsedMsAtStep,
+  errorText,
   getPayloadsForNode,
+  nodeErrorsAtStep,
   orderedSteps,
+  recordedError,
   visibleGraph,
 } from "@/utils/traceSelectors";
 import { useInspectorPanel } from "@/hooks/useInspectorPanel";
@@ -1097,6 +1100,14 @@ export default function Home() {
     return steps.find((s) => s.nodeId === selectedNodeId)?.id;
   }, [steps, currentStepIndex, selectedNodeId]);
 
+  const nodeErrors = useMemo(() => {
+    const texts = new Map<string, string>();
+    for (const [nodeId, error] of nodeErrorsAtStep(steps, currentStepIndex)) {
+      texts.set(nodeId, errorText(error));
+    }
+    return texts;
+  }, [steps, currentStepIndex]);
+
   // Timing belongs to a node execution, not to one of its payload tabs. Pass
   // every visit explicitly so the inspector can describe empty executions and
   // can switch timing context when an earlier visit's payload is selected.
@@ -1112,6 +1123,7 @@ export default function Home() {
         timingMode: step.timingMode,
         deltaMs: deltaMsAtStep(steps, index),
         elapsedMs: elapsedMsAtStep(steps, index),
+        error: recordedError(step.error),
       });
     });
     return visits;
@@ -1349,6 +1361,7 @@ export default function Home() {
                 activeNodeId={activeNodeId}
                 selectedNodeId={selectedNodeId}
                 recentNodeIds={recentNodeIds}
+                nodeErrors={nodeErrors}
                 onSelectNode={handleSelectNode}
                 isPlaying={isPlaying}
                 arrangeMode={graphArrangeMode}

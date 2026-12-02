@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-import json
 import logging
 import os
 import threading
@@ -40,6 +39,8 @@ from .constants import (
     Rotation,
     Schema,
 )
+from .errors import error_record, is_control_flow
+from .json_safe import dumps_safe
 from .otel import (
     DEFAULT_OTEL_EXPORTER,
     DEFAULT_OTEL_TRACE_SCOPE,
@@ -302,6 +303,8 @@ class _Message:
         self.id = message_id
         self.label = label
         self.meta: Optional[Dict[str, Any]] = None
+        # What ended this run early, as an errors.error_record().
+        self.error: Optional[Dict[str, str]] = None
         # Exact OTel keys for this workflow's root span; never serialized.
         self.otel_attributes: Dict[str, Any] = {}
         self.completed = False
@@ -336,6 +339,11 @@ class _Message:
             "last_log": None,
         }
         return True
+
+    def set_error(self, node: str, error: Dict[str, str]) -> None:
+        active = self._active_nodes.get(node)
+        if active is not None:
+            active["step"]["error"] = error
 
     def end_node(self, node: str, timestamp: str) -> Optional[Dict[str, Any]]:
         active = self._active_nodes.pop(node, None)
@@ -448,6 +456,8 @@ class _Message:
             message["label"] = self.label
         if self.meta is not None:
             message["meta"] = self.meta
+        if self.error is not None:
+            message["error"] = self.error
         return message
 
 
@@ -500,6 +510,8 @@ class Client:
         self.on_error = _resolve_on_error(on_error, silent)
         self._enabled = _resolve_enabled(enabled)
         self._warned: set = set()
+        # Types stored as text while writing the current message.
+        self._converted_types: set = set()
         self.jsonl = jsonl
         if otel_content_max_bytes <= 0:
             raise WizardFlowError("otel_content_max_bytes must be greater than zero")
@@ -847,6 +859,7 @@ class Client:
                         end_timestamp,
                         closed_step["payloads"],
                         msg.meta,
+                        error=closed_step.get("error"),
                     )
                 if started:
                     bridge.start_node(
@@ -1018,10 +1031,10 @@ class Client:
                 )
                 return
             if self._known is not None and node not in self._known:
-                logger.warning(
-                    "start_node: unknown node %r; ignored (declared nodes: %s)",
-                    node,
-                    sorted(self._known),
+                self._fail(
+                    UnknownNodeError(
+                        f"Unknown node {node!r}. Declared nodes: {sorted(self._known)}"
+                    ),
                 )
                 return
             timestamp = _now_iso()
@@ -1092,6 +1105,26 @@ class Client:
             logger.warning("OTel context activation failed", exc_info=True)
             return contextlib.nullcontext()
 
+    def log_error(
+        self, id: str, node: str, error: Union[BaseException, str]
+    ) -> None:
+        """Mark ``node``'s current execution as failed.
+
+        For an error the node handles itself. One that leaves a
+        ``with trace.node(...)`` block is recorded without this. Only the type
+        and message are stored, never the stack trace.
+        """
+        if not self._enabled:
+            return
+        with self._lock:
+            msg = self._messages.get(id)
+            if msg is None or node not in msg._active_nodes:
+                # Opens the visit; also where unknown nodes are reported.
+                self._record(id, node, None, None)
+                msg = self._messages.get(id)
+            if msg is not None and not msg.completed:
+                msg.set_error(node, error_record(error))
+
     def end_node(self, id: str, node: str) -> None:
         """Mark the explicit end of ``node`` execution for message ``id``."""
         self._end_node(id, node, None)
@@ -1100,8 +1133,20 @@ class Client:
         if not self._enabled:
             return
         with self._lock:
+            if self._known is not None and node not in self._known:
+                # Never replace an error the node body is already raising.
+                if error is None:
+                    self._fail(
+                        UnknownNodeError(
+                            f"Unknown node {node!r}. Declared nodes: {sorted(self._known)}"
+                        ),
+                    )
+                return
             msg = self._messages.get(id)
             timestamp = _now_iso()
+            failure = None if is_control_flow(error) else error
+            if failure is not None and msg is not None and not msg.completed:
+                msg.set_error(node, error_record(failure))
             step = (
                 None
                 if msg is None or msg.completed
@@ -1126,7 +1171,7 @@ class Client:
                         timestamp,
                         ended["payloads"],
                         msg.meta,
-                        error=error,
+                        error=failure or ended.get("error"),
                     ),
                 )
 
@@ -1136,6 +1181,7 @@ class Client:
         title: Optional[str] = None,
         meta: Optional[Dict[str, Any]] = None,
         *,
+        error: Union[BaseException, str, None] = None,
         otel_attributes: Optional[Mapping[str, Any]] = None,
     ) -> Optional[str]:
         """Finalize message ``id`` and append it to the active part. Returns its path.
@@ -1145,7 +1191,8 @@ class Client:
         optional ``meta`` attaches flat metadata about the message as a whole
         (outcome, latency, user id, …) — keep values short scalars, like the
         trace-level ``meta``; large structured data belongs in :meth:`log`
-        payloads. ``otel_attributes`` sets exact OTel keys (e.g. ``session.id``,
+        payloads. ``error`` marks the whole message as failed; ``workflow()``
+        does that itself when its block raises. ``otel_attributes`` sets exact OTel keys (e.g. ``session.id``,
         ``user.id``) on this workflow's root span; they are OTel-only and never
         written to JSONL. Exactly one line is appended per ended message — O(1)
         however large the part already is. If the active part would exceed
@@ -1157,7 +1204,7 @@ class Client:
         if not self._enabled:
             return None
         attributes, problems = self._split_otel_attributes(otel_attributes)
-        path = self._finish_message(id, title, meta, attributes, None)
+        path = self._finish_message(id, title, meta, attributes, error)
         self._report(problems)
         return path
 
@@ -1167,7 +1214,7 @@ class Client:
         title: Optional[str],
         meta: Optional[Mapping[str, Any]],
         otel_attributes: Mapping[str, Any],
-        error: Optional[BaseException],
+        error: Union[BaseException, str, None],
     ) -> Optional[str]:
         """The one finalization path shared by end_message() and workflow()."""
         if not self._enabled:
@@ -1182,6 +1229,13 @@ class Client:
                     msg.label = title
                 if meta is not None:
                     msg.meta = dict(meta)
+                failure = (
+                    None
+                    if isinstance(error, BaseException) and is_control_flow(error)
+                    else error
+                )
+                if failure is not None:
+                    msg.error = error_record(failure)
                 msg.otel_attributes.update(otel_attributes)
                 closed = msg.close_open_nodes()
                 if self._otel is not None:
@@ -1196,6 +1250,7 @@ class Client:
                                 end_timestamp,
                                 step["payloads"],
                                 msg.meta,
+                                error=step.get("error"),
                             )
                         self._otel.end_workflow(
                             id,
@@ -1203,7 +1258,7 @@ class Client:
                             title=msg.label,
                             meta=msg.meta,
                             attributes=msg.otel_attributes,
-                            error=error,
+                            error=failure if isinstance(failure, BaseException) else msg.error,
                         )
                     except Exception:  # noqa: BLE001 - keep JSONL durable
                         logger.warning(
@@ -1216,6 +1271,7 @@ class Client:
                 if not self.jsonl:
                     self._active_part.append(msg)
                     return self._active_path
+                self._converted_types.clear()
                 line = self._render_line(
                     {Records.TYPE_KEY: Records.MESSAGE, **msg.to_dict()}
                 )
@@ -1228,6 +1284,17 @@ class Client:
                     # not the app's: by default the record is dropped and
                     # logged rather than raised into the caller.
                     self._fail(exc, outcome="message not written")
+                if self._converted_types:
+                    # Reported only now, so the message is on disk either way.
+                    problem = WizardFlowError(
+                        "Recorded values are not JSON-compatible: "
+                        f"{sorted(self._converted_types)}"
+                    )
+                    if error is None:
+                        self._fail(problem, outcome="stored as text")
+                    else:
+                        # The app is already raising; don't replace its error.
+                        logger.warning("%s; stored as text", problem)
             return self._active_path
 
     def reinit(
@@ -1417,7 +1484,7 @@ class Client:
             return self._render_part(self._active_index, self._active_part)
 
     def to_json(self, *, indent: Optional[int] = Output.DEFAULT_INDENT) -> str:
-        return json.dumps(self.to_dict(), indent=indent, ensure_ascii=False)
+        return dumps_safe(self.to_dict(), indent=indent)[0]
 
     def _header_fields(self, index: int) -> Dict[str, Any]:
         """Everything an ``AgentTraceFile`` carries except ``messages``."""
@@ -1442,11 +1509,12 @@ class Client:
         trace["messages"] = [m.to_dict() for m in messages]
         return trace
 
-    @staticmethod
-    def _render_line(record: Dict[str, Any]) -> str:
+    def _render_line(self, record: Dict[str, Any]) -> str:
         # One record per line: compact separators, no indent. json.dumps
         # escapes any newline inside values, so a record can't span lines.
-        return json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+        line, converted = dumps_safe(record, separators=(",", ":"))
+        self._converted_types |= converted
+        return line
 
     def _append_to_part(self, message_line: str) -> None:
         """Append a message line to the active part, opening it with a header
@@ -1647,6 +1715,10 @@ class NodeHandle:
             export_to_otel=export_to_otel,
             otel_attribute=otel_attribute,
         )
+
+    def log_error(self, error: Union[BaseException, str]) -> None:
+        """Mark this execution as failed by an error the node handles itself."""
+        self._client.log_error(self._message_id, self._node_id, error)
 
     def log_usage(
         self,

@@ -13,9 +13,10 @@ import logging
 import threading
 from datetime import datetime, timezone
 from importlib import import_module
-from typing import Any, ContextManager, Dict, Iterable, Mapping, Optional, Tuple
+from typing import Any, ContextManager, Dict, Iterable, Mapping, Optional, Tuple, Union
 
 from .constants import Logging
+from .errors import error_record, error_type
 from .otel_mapping import (
     DEFAULT_CONTENT_MAX_BYTES,
     DEFAULT_GRAPH_MAX_BYTES,
@@ -63,15 +64,6 @@ def _nanoseconds(timestamp: str) -> int:
         parsed = parsed.astimezone()  # naive means local time, as timestamp() assumes
     delta = parsed - _EPOCH
     return (delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1_000
-
-
-def _error_type(error: BaseException) -> str:
-    """Fully qualified exception class name, as ``error.type`` recommends."""
-    cls = type(error)
-    module = cls.__module__
-    if module in ("builtins", "__main__"):
-        return cls.__qualname__
-    return f"{module}.{cls.__qualname__}"
 
 
 class OTelBridge:
@@ -285,7 +277,7 @@ class OTelBridge:
         payloads: Iterable[Mapping[str, Any]],
         message_meta: Optional[Mapping[str, Any]] = None,
         *,
-        error: Optional[BaseException] = None,
+        error: Union[BaseException, Mapping[str, str], None] = None,
     ) -> None:
         with self._lock:
             span = self._spans.pop((message_id, node), None)
@@ -306,17 +298,35 @@ class OTelBridge:
             self._mark_error(span, error)
         span.end(end_time=_nanoseconds(timestamp))
 
-    def _mark_error(self, span: Any, error: BaseException) -> None:
-        """Record ``error`` on ``span``: ``error.type``, exception event, status."""
-        span.set_attribute("error.type", _error_type(error))
-        record_exception = getattr(span, "record_exception", None)
-        if callable(record_exception):
-            record_exception(error)
+    def _mark_error(
+        self, span: Any, error: Union[BaseException, Mapping[str, str]]
+    ) -> None:
+        """Record ``error`` on ``span``: ``error.type``, exception event, status.
+
+        A mapping is an already recorded error (``errors.error_record``), from a
+        trace file or ``log_error()``: it has no exception object behind it.
+        """
+        if isinstance(error, BaseException):
+            description = error_record(error)["message"]
+            span.set_attribute("error.type", error_type(error))
+            record_exception = getattr(span, "record_exception", None)
+            if callable(record_exception):
+                record_exception(error)
+        else:
+            type_name = str(error.get("type") or "error")
+            description = str(error.get("message") or "")
+            span.set_attribute("error.type", type_name)
+            add_event = getattr(span, "add_event", None)
+            if callable(add_event):
+                add_event(
+                    "exception",
+                    {"exception.type": type_name, "exception.message": description},
+                )
         status_cls = getattr(self._trace_api, "Status", None)
         status_code = getattr(getattr(self._trace_api, "StatusCode", None), "ERROR", None)
         set_status = getattr(span, "set_status", None)
         if status_cls is not None and status_code is not None and callable(set_status):
-            set_status(status_cls(status_code, str(error) or None))
+            set_status(status_cls(status_code, description or None))
 
     def end_workflow(
         self,
@@ -326,7 +336,7 @@ class OTelBridge:
         title: Optional[str] = None,
         meta: Optional[Mapping[str, Any]] = None,
         attributes: Optional[Mapping[str, Any]] = None,
-        error: Optional[BaseException] = None,
+        error: Union[BaseException, Mapping[str, str], None] = None,
     ) -> None:
         """Apply final execution details to a workflow root and end it.
 

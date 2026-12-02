@@ -79,6 +79,20 @@ the recorded interval without coupling the format to one SDK syntax:
   end because `end_node()` was not called.
 - Missing means unknown, as in traces written before this field existed.
 
+### Error
+
+A step whose node failed, and a message that an error ended early, carry an
+optional `error`:
+
+```json
+{"type": "my_app.ToolError", "message": "order service timed out"}
+```
+
+On a step it means that visit failed. On a message it means the error escaped the
+run, so a node that failed and was retried marks only its step. Missing means no
+failure was recorded, as in all traces written before this field existed. Stack
+traces are never written, and messages are capped at 2,000 characters.
+
 ### Payload
 
 A generic payload has a developer-facing label and any JSON-compatible value:
@@ -134,7 +148,7 @@ semantic projection is kept and the value is also exported under that key.
 
 ## Source-of-truth rules
 
-- JSON-compatible complex values remain intact.
+- JSON-compatible complex values remain intact; other values are stored as text.
 - JSONL is transport-neutral by default; `otelAttribute` is an optional explicit
   projection hint for generic logs and for input/output payloads.
 - Exporters, rather than the writer, normalize values for their transport.

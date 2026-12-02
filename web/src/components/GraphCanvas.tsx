@@ -57,6 +57,8 @@ type GraphCanvasProps = {
   onArrangeModeChange: (enabled: boolean) => void;
   /** First observed execution kind for each node, used for graph styling. */
   nodeKinds?: ReadonlyMap<string, string>;
+  /** Nodes whose latest visit failed, with the error text. */
+  nodeErrors?: ReadonlyMap<string, string>;
 };
 
 type BuildArgs = {
@@ -69,6 +71,7 @@ type BuildArgs = {
   /** Positions a node currently sits at (e.g. dragged), preferred over layout. */
   livePositions: Map<string, NodePosition>;
   nodeKinds?: ReadonlyMap<string, string>;
+  nodeErrors?: ReadonlyMap<string, string>;
 };
 
 type EdgeHandleSide = "left" | "right" | "top" | "bottom";
@@ -110,6 +113,7 @@ function buildNodes({
   draggable,
   livePositions,
   nodeKinds,
+  nodeErrors,
 }: BuildArgs): Node<TraceNodeData>[] {
   return nodes.map((node, index) => {
     const kind = nodeKinds?.get(node.id);
@@ -134,6 +138,7 @@ function buildNodes({
         state,
         recencyRank: recencyRank.get(node.id) ?? 0,
         selected: node.id === selectedNodeId,
+        error: nodeErrors?.get(node.id),
       },
       // No fixed width/height — let the node size to its content so the
       // ring/glow (on the wrapper) hugs the surface instead of leaking into
@@ -155,6 +160,7 @@ export default function GraphCanvas({
   arrangeMode,
   onArrangeModeChange,
   nodeKinds,
+  nodeErrors,
 }: GraphCanvasProps) {
   const { mode, systemMode } = useColorScheme();
   const isDark = (mode === "system" ? systemMode : mode) !== "light";
@@ -196,6 +202,7 @@ export default function GraphCanvas({
         draggable: false,
         livePositions: new Map(),
         nodeKinds,
+        nodeErrors,
       }),
     // Mount only — see the sync effect for subsequent updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,6 +237,7 @@ export default function GraphCanvas({
         draggable: arranging,
         livePositions,
         nodeKinds,
+        nodeErrors,
       });
     });
   }, [
@@ -241,6 +249,7 @@ export default function GraphCanvas({
     recencyRank,
     arranging,
     nodeKinds,
+    nodeErrors,
     setRfNodes,
   ]);
 

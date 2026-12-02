@@ -7,6 +7,7 @@
 }
 
 .wrapper {
+  position: relative; /* anchors the error badge */
   width: fit-content; /* hug the surface so the ring/glow doesn't leak */
   border-radius: 10px;
   padding: 2.25px; /* thickness of the ring */
@@ -98,6 +99,28 @@
   align-items: center;
   gap: 5px;
   color: var(--mui-palette-text-secondary);
+}
+
+/* Sits on the node's corner, clear of the active/selected rings. Out of flow, so
+   a failing visit never resizes the node. */
+.errorBadge.errorBadge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--mui-palette-error-main);
+  background: var(--mui-palette-background-paper);
+}
+
+.tooltipError {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .tooltipSwatch {

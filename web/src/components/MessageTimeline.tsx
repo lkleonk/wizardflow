@@ -10,7 +10,7 @@ import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { TOOLTIP_TIMING } from "@/theme/muiTheme";
 import type { AgentTraceMessage } from "@/types/agenttrace";
-import { messageInputText } from "@/utils/traceSelectors";
+import { errorText, messageInputText, recordedError } from "@/utils/traceSelectors";
 import {
   getServerTimelineExpanded,
   getTimelineExpanded,
@@ -53,6 +53,32 @@ function metaText(value: unknown): string {
   return typeof value === "object" && value !== null
     ? JSON.stringify(value)
     : String(value);
+}
+
+/** Marks an execution that an error ended, like the execution picker's dot. */
+function FailedDot({ selected }: { selected: boolean }) {
+  return (
+    <Box
+      component="span"
+      role="img"
+      aria-label="Failed"
+      sx={{
+        display: "inline-block",
+        width: 8,
+        height: 8,
+        mr: 0.5,
+        borderRadius: "50%",
+        bgcolor: "error.main",
+        // Red on the selected chip's blue has almost no contrast, so a ring in
+        // the page color separates them. The margin leaves room for it where
+        // the expanded card clips its text.
+        ...(selected && {
+          boxShadow: "0 0 0 1.5px var(--mui-palette-background-paper)",
+          ml: "2px",
+        }),
+      }}
+    />
+  );
 }
 
 function useClippedText(text: string) {
@@ -110,12 +136,24 @@ function ClampedMessageText({
   );
 }
 
+function ErrorLine({ error }: { error: string }) {
+  return (
+    <Typography
+      variant="caption"
+      sx={{ display: "block", overflowWrap: "anywhere" }}
+    >
+      Failed · {truncate(error, TOOLTIP_META_VALUE_MAX)}
+    </Typography>
+  );
+}
+
 function ExpandedMessageCard({
   messageId,
   index,
   fullText,
   secondary,
   metaEntries,
+  error,
   selected,
   onSelectMessage,
   anchorRef,
@@ -125,6 +163,7 @@ function ExpandedMessageCard({
   fullText: string;
   secondary: string;
   metaEntries: [string, unknown][];
+  error?: string;
   selected: boolean;
   onSelectMessage: (messageId: string) => void;
   anchorRef?: React.Ref<HTMLSpanElement>;
@@ -140,9 +179,10 @@ function ExpandedMessageCard({
     : { color: "text.secondary" };
 
   const hasClippedContent =
-    headline.clipped || input.clipped || meta.clipped;
+    headline.clipped || input.clipped || meta.clipped || Boolean(error);
   const tooltipTitle = hasClippedContent ? (
     <Box>
+      {error && <ErrorLine error={error} />}
       {headline.clipped && (
         <Typography
           variant="caption"
@@ -213,6 +253,7 @@ function ExpandedMessageCard({
             lines={2}
             sx={{ fontWeight: 500 }}
           >
+            {error && <FailedDot selected={selected} />}
             <Box
               component="span"
               sx={{ opacity: 0.65, fontWeight: 400, mr: 0.5 }}
@@ -409,6 +450,8 @@ export default function MessageTimeline({
           const title = message.label?.trim();
           const preview = messageInputText(message);
           const fullText = title || preview;
+          const recorded = recordedError(message.error);
+          const error = recorded && errorText(recorded);
           const metaEntries = message.meta ? Object.entries(message.meta) : [];
           const secondary =
             title && comparableText(title) !== comparableText(preview)
@@ -423,6 +466,7 @@ export default function MessageTimeline({
                 fullText={fullText}
                 secondary={secondary}
                 metaEntries={metaEntries}
+                error={error}
                 selected={selected}
                 onSelectMessage={onSelectMessage}
                 anchorRef={selected ? selectedItemRef : undefined}
@@ -434,6 +478,7 @@ export default function MessageTimeline({
           // explicit way to reveal message details.
           const label = (
             <>
+              {error && <FailedDot selected={selected} />}
               <Box component="span" sx={{ opacity: 0.65, mr: 0.5 }}>
                 {index + 1}
                 {fullText && " ·"}
@@ -442,21 +487,28 @@ export default function MessageTimeline({
             </>
           );
           return (
-            <Box
+            <Tooltip
               key={message.id}
-              component="span"
-              ref={selected ? selectedItemRef : undefined}
-              sx={{ display: "inline-flex", flexShrink: 0 }}
+              title={error ? <ErrorLine error={error} /> : ""}
+              placement="top"
+              {...TOOLTIP_TIMING.passive}
+              disableInteractive
             >
-              <Chip
-                label={label}
-                onClick={() => onSelectMessage(message.id)}
-                variant={selected ? "filled" : "outlined"}
-                color={selected ? "primary" : "default"}
-                size="small"
-                sx={{ maxWidth: { xs: 240, sm: 320 } }}
-              />
-            </Box>
+              <Box
+                component="span"
+                ref={selected ? selectedItemRef : undefined}
+                sx={{ display: "inline-flex", flexShrink: 0 }}
+              >
+                <Chip
+                  label={label}
+                  onClick={() => onSelectMessage(message.id)}
+                  variant={selected ? "filled" : "outlined"}
+                  color={selected ? "primary" : "default"}
+                  size="small"
+                  sx={{ maxWidth: { xs: 240, sm: 320 } }}
+                />
+              </Box>
+            </Tooltip>
           );
         })}
         {newMessageCount > 0 && onJumpToNewest && (

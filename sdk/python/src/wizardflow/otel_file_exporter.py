@@ -168,6 +168,11 @@ def _bridge_options(unit: TraceChain, options: ExportOptions) -> Dict[str, Any]:
     )
 
 
+def _error(record: Dict[str, Any]) -> Dict[str, Any]:
+    error = record.get("error")
+    return {"error": error} if isinstance(error, dict) else {}
+
+
 def _replay_into(bridge: OTelBridge, unit: TraceChain) -> int:
     """Drive the bridge through the recorded run; returns the node span count."""
     trace = unit.trace
@@ -221,6 +226,7 @@ def _replay_into(bridge: OTelBridge, unit: TraceChain) -> int:
                     step_end,
                     step.get("payloads", []),
                     message.get("meta"),
+                    **_error(step),
                 )
                 span_count += 1
             # The persisted message title lives in ``label``. otel_attributes
@@ -230,6 +236,7 @@ def _replay_into(bridge: OTelBridge, unit: TraceChain) -> int:
                 message_end,
                 title=message.get("label"),
                 meta=message.get("meta"),
+                **_error(message),
             )
     except BaseException:
         # Close (and flush what we have) without letting a flush failure

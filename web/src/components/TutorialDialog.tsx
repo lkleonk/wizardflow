@@ -23,13 +23,14 @@ trace = wizardflow.init_from_langgraph(
     file_prefix="run",
 )`;
 
-const logValuesExample = `with trace.node(message_id, "generator") as node:
-    node.log_input(prompt)
-    response = ...
-    node.log_output(response)
+const logValuesExample = `with trace.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(prompt)
+        response = ...
+        node.log_output(response)
 
-# Finalize the execution, write it to disk, and return the trace file path.
-trace_path = trace.end_message(message_id)`;
+# Leaving the block wrote the execution to disk, also if your code raised.
+trace_path = trace.current_path`;
 
 const otelEnvExample = `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`;
 

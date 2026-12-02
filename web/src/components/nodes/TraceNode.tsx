@@ -1,5 +1,6 @@
 import { Fragment, memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import ErrorIcon from "@mui/icons-material/Error";
 import Tooltip from "@mui/material/Tooltip";
 import { TOOLTIP_TIMING } from "@/theme/muiTheme";
 import styles from "./TraceNode.module.css";
@@ -14,6 +15,8 @@ export type TraceNodeData = {
   /** 0 = most recent. Higher = further in the past → fainter glow. */
   recencyRank: number;
   selected: boolean;
+  /** Text of the latest visit's failure, if it failed. */
+  error?: string;
 };
 
 const handleSides = [
@@ -54,7 +57,7 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 function TraceNode({ data }: NodeProps) {
-  const { label, accent, kind, state, recencyRank, selected } =
+  const { label, accent, kind, state, recencyRank, selected, error } =
     data as unknown as TraceNodeData;
 
   const wrapperClass = [styles.wrapper, styles[state]]
@@ -111,6 +114,7 @@ function TraceNode({ data }: NodeProps) {
                 {kind}
               </span>
             ) : null}
+            {error ? <span className={styles.tooltipError}>{error}</span> : null}
           </span>
         }
         placement="top"
@@ -120,6 +124,9 @@ function TraceNode({ data }: NodeProps) {
         <div className={styles.surface}>
           <span className={styles.dot} style={{ background: accent }} />
           <span className={styles.label}>{labelWithBreaks(label)}</span>
+          {error ? (
+            <ErrorIcon className={styles.errorBadge} titleAccess="Failed" />
+          ) : null}
         </div>
       </Tooltip>
     </div>

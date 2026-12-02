@@ -19,18 +19,16 @@ trace = wizardflow.init(
     edges=[("router", "generator")],
 )
 
-message_id = "msg-1"
+with trace.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(prompt)
+        node.log_output(response)
 
-with trace.node(message_id, "generator") as node:
-    node.log_input(prompt)
-    node.log_output(response)
-
-trace_path = trace.end_message(message_id)
-print(trace_path)
+print(trace.current_path)
 ```
 
-`end_message()` is the operation that persists the completed message. There is
-no separate `save()` call.
+Leaving the `workflow()` block persists the completed message, also when the
+body raises. There is no separate `save()` call.
 
 `init()` also installs the returned client as the module default, so an
 equivalent module-level style remains available:
@@ -38,11 +36,10 @@ equivalent module-level style remains available:
 ```python
 wizardflow.init(nodes=["generator"])
 
-with wizardflow.node("msg-1", "generator") as node:
-    node.log_input(prompt)
-    node.log_output(response)
-
-wizardflow.end_message("msg-1")
+with wizardflow.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(prompt)
+        node.log_output(response)
 ```
 
 Do not mix module-level calls with several clients: module-level calls always
@@ -52,8 +49,8 @@ target the most recently initialized client.
 
 Tracing should never break the app it traces. By default
 (`on_error="warn"`), a runtime usage error (an unknown node id,
-`end_message` on an unknown message, an invalid OTel attribute, a trace file
-that can't be written) is logged once on Python's `wizardflow` logger at
+`end_message` on an unknown message, an invalid OTel attribute, a value that
+isn't JSON-compatible, a trace file that can't be written) is logged once on Python's `wizardflow` logger at
 warning level and the bad call is dropped. The same error repeated in a loop
 is logged only the first time.
 
@@ -70,8 +67,9 @@ malformed node or edge spec, a LangGraph app whose graph can't be read, or an
 unparseable `WIZARDFLOW_ENABLED`. Exceptions raised by the application itself,
 including inside `with trace.node(...)`, are never swallowed.
 
-The library attaches only a `NullHandler`, so the warnings appear once your app
-configures logging (for example `logging.basicConfig()`).
+Warnings print to stderr when your app has no logging set up. Once it has (for
+example `logging.basicConfig()`), they go through its handlers instead. To hide
+them, use `logging.getLogger("wizardflow").setLevel(logging.ERROR)`.
 
 `silent=True` / `silent=False` still work as deprecated aliases for
 `on_error="warn"` / `on_error="raise"`.
@@ -128,7 +126,17 @@ context; separate threads and asyncio tasks each run their own.
 
 When your integration already owns an execution ID, pass it yourself. The ID
 must be unique until `end_message()` completes it. A fresh UUID is a good
-default; do not use a long-lived session or user ID as the message ID.
+default; do not use a long-lived session or user ID as the message ID. Nothing
+is written until `end_message()` runs, so call it in a `finally` block:
+
+```python
+try:
+    with trace.node(message_id, "generator") as node:
+        node.log_input(prompt)
+        node.log_output(response)
+finally:
+    trace.end_message(message_id)
+```
 
 The node context manager records a resolved execution interval and closes the
 node even when its body raises:
@@ -147,6 +155,27 @@ try:
 finally:
     trace.end_node(message_id, "researcher")
 ```
+
+An exception that leaves the node block marks that step as failed, and one that
+leaves `workflow()` marks the whole message; the viewer shows both. The error's
+type and message are stored, without the stack trace. An error message can contain
+private data, so check it before sharing a trace.
+
+WizardFlow can't see an error the node handles itself. Report it with
+`log_error()`:
+
+```python
+with trace.node(message_id, "lookup") as node:
+    try:
+        result = search_orders(query)
+    except ToolError as exc:
+        node.log_error(exc)
+        result = None
+```
+
+Without `workflow()`, mark the message with `trace.end_message(message_id,
+error=exc)`. LangGraph's `interrupt()` and parent commands also travel as
+exceptions, but they are not failures and are not recorded as errors.
 
 The step's `timestamp` is its start and `endTimestamp` is its resolved end.
 `timingMode` records whether both boundaries were explicit, inferred from log
@@ -173,6 +202,9 @@ with trace.node(message_id, "generator") as node:
 ```
 
 - `log_input(value)` and `log_output(value)` preserve any JSON-compatible value.
+  Anything else (a LangChain message, a `datetime`, a `set`) is stored as its
+  `str()` and reported through `on_error` after the message is written. Convert
+  such values yourself to keep their structure, e.g. `message.model_dump()`.
   On an `llm` or `agent` node, a chat message list
   (`[{"role": "system", "content": ...}, ...]`) exports as one GenAI message
   per entry; see [OpenTelemetry](opentelemetry.md#content-privacy-and-size-bounds).
@@ -313,6 +345,60 @@ trace = wizardflow.init_from_langgraph(
 
 Call it after `compile()`. WizardFlow reads `app.get_graph()`, retains
 conditional edges where available, and keeps `__start__` and `__end__` nodes.
+
+This reads the graph only; recording the nodes is up to you. Wrap each node
+function once when adding it, and run the app inside `workflow()`. Passing the
+message ID through LangGraph's `config` keeps it out of your state:
+
+```python
+from typing import TypedDict
+
+import wizardflow
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+
+
+class State(TypedDict, total=False):
+    question: str
+    answer: str
+
+
+def generate(state: State) -> State:
+    return {"answer": f"You asked: {state['question']}"}
+
+
+def recorded(name, fn):
+    def wrapper(state: State, config: RunnableConfig):
+        message_id = config["configurable"]["message_id"]
+        with trace.node(message_id, name) as node:
+            node.log_input(state)
+            update = fn(state)
+            node.log_output(update)
+        return update
+
+    return wrapper
+
+
+graph = StateGraph(State)
+graph.add_node("generate", recorded("generate", generate))
+graph.add_edge(START, "generate")
+graph.add_edge("generate", END)
+app = graph.compile()
+
+trace = wizardflow.init_from_langgraph(app, output_dir="traces", file_prefix="run")
+
+with trace.workflow() as run:
+    result = app.invoke(
+        {"question": "What is a trace?"},
+        config={"configurable": {"message_id": run.message_id}},
+    )
+
+print(trace.current_path)
+```
+
+Keep the `RunnableConfig` annotation on the wrapper: LangGraph uses it to decide
+whether to pass `config`. For async nodes, make the wrapper `async def`, use
+`await fn(state)`, and call `app.ainvoke()`.
 
 ## Long-lived processes
 

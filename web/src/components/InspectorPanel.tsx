@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
@@ -23,6 +24,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import OpenInFullOutlinedIcon from "@mui/icons-material/OpenInFullOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
+import type { AgentTraceError } from "@/types/agenttrace";
 import { formatClock, formatDate, formatDuration } from "@/utils/formatTime";
 import {
   getInspectorCompactView,
@@ -61,6 +63,8 @@ export type InspectorVisit = {
   /** Secondary context derived from the ordered message steps. */
   deltaMs?: number;
   elapsedMs?: number;
+  /** Set when this visit failed. */
+  error?: AgentTraceError;
 };
 
 type InspectorPanelProps = {
@@ -549,11 +553,35 @@ export default function InspectorPanel({
     />
   );
 
+  const visitError = selectedVisit?.error;
+  const error = visitError ? (
+    <Alert
+      severity="error"
+      sx={{
+        flexShrink: 0,
+        mx: 1.25,
+        mb: 0.75,
+        py: 0,
+        maxHeight: 140,
+        overflow: "auto",
+        "& .MuiAlert-message": { overflowWrap: "anywhere" },
+      }}
+    >
+      <Box component="span" sx={{ fontWeight: 600 }}>
+        {visitError.type}
+      </Box>
+      {visitError.message ? (
+        <Box sx={{ whiteSpace: "pre-wrap" }}>{visitError.message}</Box>
+      ) : null}
+    </Alert>
+  ) : null;
+
   if (payloads.length === 0) {
     return (
       <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
         {header}
         {timing}
+        {error}
         <CenteredHint>
           {visitedInMessage
             ? "Node ran, but no payload was logged."
@@ -571,6 +599,7 @@ export default function InspectorPanel({
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
       {header}
       {timing}
+      {error}
       <Tabs
         value={activeIndex >= 0 ? activeIndex : false}
         onChange={(_, v) => setTab(v)}

@@ -18,6 +18,8 @@ import re
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
+from .json_safe import dumps_safe
+
 
 DEFAULT_CONTENT_MAX_BYTES = 16_384
 DEFAULT_GRAPH_MAX_BYTES = 65_536
@@ -100,9 +102,7 @@ def canonical_model_key(key: str) -> str:
 
 
 def canonical_json(value: Any) -> str:
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    )
+    return dumps_safe(value, sort_keys=True, separators=(",", ":"))[0]
 
 
 def normalize_attribute_component(value: str) -> str:

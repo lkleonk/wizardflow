@@ -67,7 +67,19 @@ export type AgentTraceMessage = {
   otelTraceId?: string;
   /** A span of this execution failed. Projection-only, like `otelTraceId`. */
   otelError?: boolean;
+  /**
+   * What ended this execution early: an error that escaped the run. A node that
+   * failed and was retried sets only its step's `error`.
+   */
+  error?: AgentTraceError;
   steps: AgentTraceStep[];
+};
+
+/** A failure, without its stack trace (long, and it exposes file paths). */
+export type AgentTraceError = {
+  /** Exception class, e.g. "TimeoutError" or "my_app.ToolError". */
+  type: string;
+  message: string;
 };
 
 export type AgentTraceStep = {
@@ -96,6 +108,8 @@ export type AgentTraceStep = {
   timingMode?: "explicit" | "inferred" | "auto_closed";
   /** The OTel span of this node visit. Projection-only, like `otelTraceId`. */
   otelSpanId?: string;
+  /** This node visit failed. Missing means no failure was recorded. */
+  error?: AgentTraceError;
   payloads: AgentTracePayload[];
 };
 

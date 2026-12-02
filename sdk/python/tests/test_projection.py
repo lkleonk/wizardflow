@@ -201,6 +201,32 @@ def _conversation_store(tmp_path):
     return con
 
 
+def test_errors_survive_the_round_trip(tmp_path):
+    error = {"type": "app.ToolError", "message": "timed out"}
+    step = lambda n, **extra: {  # noqa: E731
+        "id": f"s{n}", "nodeId": "a", "timestamp": f"2026-10-11T10:00:0{n}Z",
+        "endTimestamp": f"2026-10-11T10:00:0{n + 1}Z", "payloads": [], **extra,
+    }
+    trace = {
+        "name": "bot",
+        "graph": {"nodes": [{"id": "a"}], "edges": []},
+        "messages": [
+            {"id": "retried", "steps": [step(0, error=error), step(1)]},
+            {"id": "failed", "error": error, "steps": [step(3, error=error)]},
+        ],
+    }
+    out = tmp_path / "run.otlp.jsonl"
+    export_trace_chain(
+        TraceChain(trace, (tmp_path / "run.jsonl",), True), ExportOptions(out=out)
+    )
+    con = open_store(tmp_path / "wf.db")
+    import_otlp_file(con, out)
+    replayed = [project_trace(con, "bot", t)["messages"][0] for t in _trace_ids(con)]
+    assert [[s.get("error") for s in m["steps"]] for m in replayed] == [[error, None], [error]]
+    assert [m.get("error") for m in replayed] == [None, error]
+    con.close()
+
+
 def test_an_execution_with_any_failed_span_is_flagged(tmp_path):
     con = open_store(tmp_path / "wf.db")
     turn = lambda trace_id, n, start, status: traces_request(  # noqa: E731

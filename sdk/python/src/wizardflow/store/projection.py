@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..constants import Ids
+from ..errors import error_record
 from ..otel_mapping import NODE_KINDS
 from .mapping import Mapping, load_mapping
 from .queries import NotFound, QueryError, project_id
@@ -168,7 +169,8 @@ def _project(
     for trace_row, trace_id in rows:
         spans = con.execute(
             "SELECT span_id, parent_span_id, name, start_ns, end_ns, attributes, node_id, "
-            "node_kind, execution_key, input_tokens, output_tokens, status_code FROM spans "
+            "node_kind, execution_key, input_tokens, output_tokens, status_code, status_message "
+            "FROM spans "
             "WHERE trace_row = ? ORDER BY start_ns, id",
             (trace_row,),
         ).fetchall()
@@ -232,7 +234,7 @@ def _message(
 ) -> Dict[str, Any]:
     steps = []
     for n, (span_id, _parent, _name, start, end, attrs_json, node_id, node_kind, _exec,
-            in_tokens, out_tokens, _status) in enumerate(node_spans, start=1):
+            in_tokens, out_tokens, status, status_message) in enumerate(node_spans, start=1):
         attrs = json.loads(attrs_json)
         step: Dict[str, Any] = {
             "id": Ids.STEP_ID_FORMAT.format(message_id=message_id, n=n),
@@ -247,6 +249,8 @@ def _message(
         kind = _kind(node_kind)
         if kind != "generic":
             step["kind"] = kind
+        if status == _STATUS_ERROR:
+            step["error"] = _error(attrs, status_message)
         steps.append(step)
     message: Dict[str, Any] = {"id": message_id, "otelTraceId": trace_id, "steps": steps}
     # The workflow root carries the execution's title and metadata, but only
@@ -256,6 +260,9 @@ def _message(
     if any(span[11] == _STATUS_ERROR for span in (trace_spans if owns_trace else node_spans)):
         message["otelError"] = True
     if owns_trace:
+        # Only the root: a node that failed and was retried didn't end the run.
+        if root[11] == _STATUS_ERROR:
+            message["error"] = _error(root_attrs, root[12])
         title = _decoded(root_attrs, "wizardflow.message.title")
         if title is not None:
             message["label"] = _text(title)
@@ -267,6 +274,10 @@ def _message(
         if "label" not in message and root[6] is None:
             message["label"] = root[2]
     return message
+
+
+def _error(attrs: Dict[str, Any], status_message: Optional[str]) -> Dict[str, str]:
+    return error_record(status_message or "", _text(attrs.get("error.type")))
 
 
 def _payloads(

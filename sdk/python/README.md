@@ -57,8 +57,6 @@ its own sender otherwise; `otel_exporter` picks one explicitly. See the
 ## Quickstart
 
 ```python
-import uuid
-
 import wizardflow
 
 trace = wizardflow.init(
@@ -67,25 +65,31 @@ trace = wizardflow.init(
     nodes=["generator"],
 )
 
-message_id = str(uuid.uuid4())
 input_value = ...
 
-with trace.node(message_id, "generator") as node:
-    node.log_input(input_value)
-    output_value = ...
-    node.log_output(output_value)
+with trace.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(input_value)
+        output_value = ...
+        node.log_output(output_value)
 
-trace_path = trace.end_message(message_id)
+trace_path = trace.current_path
 print(trace_path)
 ```
 
-`trace.node(...)` records the node's execution interval. `log_input()` and
-`log_output()` preserve their JSON-compatible values in the trace, and
-`end_message()` appends the completed message to JSONL. There is no separate
-`save()` call.
+`trace.workflow()` records one run through your graph as a message.
+`run.node(...)` records the node's execution interval, and `log_input()` and
+`log_output()` preserve their JSON-compatible values in the trace. Leaving the
+`workflow()` block appends the message to JSONL, also when your code raises, so
+a failed run still leaves a trace. There is no separate `save()` call.
 
-Recording mistakes such as an unknown node id are logged as warnings rather
-than raised into your app; pass `on_error="raise"` to make them raise (handy in
+If your app already has its own message IDs, use `trace.node(message_id, ...)`
+and `trace.end_message(message_id)` instead. Nothing is written until
+`end_message()` runs, so call it in a `finally` block. See
+[docs/recording.md](https://github.com/lkleonk/wizardflow/blob/main/sdk/python/docs/recording.md#messages-and-node-executions).
+
+Recording mistakes such as an unknown node id are logged as warnings (on stderr
+unless your app sets up logging) rather than raised into your app; pass `on_error="raise"` to make them raise (handy in
 tests). Pass `enabled=False`, or set `WIZARDFLOW_ENABLED=false`, to turn tracing
 off while keeping the same API. See
 [docs/recording.md](https://github.com/lkleonk/wizardflow/blob/main/sdk/python/docs/recording.md#error-handling-on_error).
@@ -103,11 +107,10 @@ trace:
 ```python
 wizardflow.init(nodes=["generator"])
 
-with wizardflow.node("msg-1", "generator") as node:
-    node.log_input(input_value)
-    node.log_output(output_value)
-
-wizardflow.end_message("msg-1")
+with wizardflow.workflow() as run:
+    with run.node("generator") as node:
+        node.log_input(input_value)
+        node.log_output(output_value)
 ```
 
 ## Local dashboard
@@ -186,8 +189,29 @@ trace = wizardflow.init_from_langgraph(
 )
 ```
 
-Runtime recording then uses the same `trace.node(...)` API. Extraction is
-duck-typed through `app.get_graph()`.
+Extraction is duck-typed through `app.get_graph()`. Nodes are then recorded with
+the same `trace.node(...)` API: wrap each node function once, and pass the
+message ID through LangGraph's `config`.
+
+```python
+from langchain_core.runnables import RunnableConfig
+
+def recorded(name, fn):
+    def wrapper(state, config: RunnableConfig):
+        with trace.node(config["configurable"]["message_id"], name) as node:
+            node.log_input(state)
+            update = fn(state)
+            node.log_output(update)
+        return update
+    return wrapper
+
+graph.add_node("generate", recorded("generate", generate))  # before compile()
+
+with trace.workflow() as run:
+    app.invoke(inputs, config={"configurable": {"message_id": run.message_id}})
+```
+
+See the [complete example](https://github.com/lkleonk/wizardflow/blob/main/sdk/python/docs/recording.md#langgraph-topology).
 
 ## Documentation
 
