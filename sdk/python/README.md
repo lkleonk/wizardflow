@@ -47,7 +47,7 @@ your app's own traces:
 | Live export (`init(otel=True)`) | Needs |
 | --- | --- |
 | Straight to an endpoint (`otel_endpoint=...`), e.g. to watch runs arrive in `wizardflow dashboard` | Nothing extra |
-| Same, joined to your app's own traces | `opentelemetry-sdk` and `opentelemetry-exporter-otlp-proto-http` |
+| Same, joined to your app's own traces | `pip install "wizardflow[otel]"` (the OpenTelemetry SDK and OTLP/HTTP exporter) |
 | Into your app's own tracing (no `otel_endpoint`) | `opentelemetry-api`, which an app with OpenTelemetry already has |
 
 With an endpoint, WizardFlow uses the OpenTelemetry SDK when it is installed and

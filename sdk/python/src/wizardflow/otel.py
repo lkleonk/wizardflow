@@ -28,10 +28,7 @@ from .otel_mapping import (
     workflow_span_name,
 )
 
-OTEL_INSTALL = (
-    "pip install opentelemetry-api opentelemetry-sdk "
-    "opentelemetry-exporter-otlp-proto-http"
-)
+OTEL_INSTALL = 'pip install "wizardflow[otel]"'
 logger = logging.getLogger(Logging.LOGGER_NAME)
 PROJECT_NAME_RESOURCE = "openinference.project.name"
 OTEL_TRACE_SCOPES = frozenset({"workflow", "recording"})

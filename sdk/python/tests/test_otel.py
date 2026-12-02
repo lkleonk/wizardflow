@@ -48,7 +48,7 @@ def test_missing_otel_package_has_direct_install_command(monkeypatch):
         raise ImportError(name)
 
     monkeypatch.setattr("wizardflow.otel.import_module", missing)
-    with pytest.raises(OTelConfigurationError, match="pip install opentelemetry-api"):
+    with pytest.raises(OTelConfigurationError, match=r'pip install "wizardflow\[otel\]"'):
         create_otel_bridge()
 
 
