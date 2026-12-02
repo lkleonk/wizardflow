@@ -1,7 +1,8 @@
 # Contributing to the WizardFlow Python SDK
 
 This SDK lives in `sdk/python/` of the WizardFlow monorepo. It's pure Python with
-no runtime dependencies; `pytest` is the only dev dependency.
+no runtime dependencies. The `dev` extra installs `pytest` and, for the tests
+only, the OpenTelemetry packages.
 
 ## Built on the standard library
 
@@ -58,11 +59,11 @@ unknown-node fast-fail, …).
 WizardFlow encodes and decodes OTLP protobuf itself (`src/wizardflow/otlp_proto.py`),
 so neither `protobuf` nor `opentelemetry-proto` is a dependency. The tests check
 it against the official classes, and compare the built-in exporter with the
-OTel SDK's. Those tests skip without the packages; install them to run
-everything:
+OTel SDK's. Those tests skip without the packages. The `dev` extra installs them,
+and the release workflow runs with it, so nothing is skipped there:
 
 ```bash
-pip install opentelemetry-sdk opentelemetry-proto opentelemetry-exporter-otlp-proto-http
+pip install -e ".[dev]"
 ```
 
 To compare the two exporters by hand, `wizardflow otel export` takes a hidden

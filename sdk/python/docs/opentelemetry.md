@@ -27,8 +27,11 @@ either. Live export while recording (`otel=True`) depends on where it goes:
 | Into your app's own tracing (no `otel_endpoint`) | `opentelemetry-api`, which an app with OpenTelemetry already has |
 
 ```bash
-pip install opentelemetry-api opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+pip install "wizardflow[otel]"
 ```
+
+The `otel` extra only installs the OpenTelemetry API, SDK, and OTLP/HTTP exporter
+(1.25 or newer); plain `wizardflow` still has no dependencies.
 
 `otel_exporter` picks how live export reaches an endpoint:
 

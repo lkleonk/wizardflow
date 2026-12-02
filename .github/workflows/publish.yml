@@ -33,7 +33,7 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Run tests
-        run: uv run --with pytest pytest -q
+        run: uv run --extra dev pytest -q
 
       - name: Build sdist and wheel
         run: uv build

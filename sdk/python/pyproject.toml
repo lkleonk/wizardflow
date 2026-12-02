@@ -37,7 +37,20 @@ Source = "https://github.com/lkleonk/wizardflow"
 Issues = "https://github.com/lkleonk/wizardflow/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+# Never required: a shortcut for live export that joins the app's own traces.
+otel = [
+    "opentelemetry-api>=1.25",
+    "opentelemetry-sdk>=1.25",
+    "opentelemetry-exporter-otlp-proto-http>=1.25",
+]
+# The OTel packages let the suite check the hand-written OTLP code against the
+# real one; older opentelemetry-proto releases lack fields those tests use.
+dev = [
+    "pytest>=7",
+    "opentelemetry-sdk>=1.39",
+    "opentelemetry-proto>=1.39",
+    "opentelemetry-exporter-otlp-proto-http>=1.39",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/wizardflow"]
