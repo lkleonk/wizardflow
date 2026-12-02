@@ -60,7 +60,9 @@ def test_value_is_stored_as_text(tmp_path, value, expected):
 
 
 def test_deep_nesting_is_written(tmp_path):
-    assert "<nested too deeply>" in json.dumps(_payload(_new(tmp_path, nodes=["a"]), _deep()))
+    text = json.dumps(_payload(_new(tmp_path, nodes=["a"]), _deep()))
+    # Python 3.14's encoder can hold this depth, so it may be kept whole.
+    assert "<nested too deeply>" in text or text == "[" * 5001 + "]" * 5001
 
 
 def test_shared_value_is_not_a_cycle(tmp_path):
