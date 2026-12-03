@@ -8,7 +8,6 @@ import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 
 /**
  * State of the explainer toast shown over a freshly started demo replay.
@@ -36,9 +35,9 @@ type DemoExplainerToastProps = {
 };
 
 /**
- * Two-part onboarding toast for demo replays. Part 1 says what's playing and
- * points at the inspector; part 2 pitches recording your own agent with the
- * SDK. Part 1 auto-advances after 9s; part 2 stays until dismissed.
+ * Two-part onboarding toast for demo replays. Part 1 says this is a made-up
+ * example and what WizardFlow does, and points at the inspector; part 2
+ * pitches recording your own agent with the SDK. Part 1 auto-advances after 9s; part 2 stays until dismissed.
  */
 export default function DemoExplainerToast({
   toast,
@@ -92,44 +91,28 @@ export default function DemoExplainerToast({
       >
         {toast?.step === 2 ? (
           <>
-            <AlertTitle>Record your own agent</AlertTitle>
-            Building your own agent or multi-agent flow in Python? A few{" "}
-            <Box
-              component="code"
-              sx={{
-                fontFamily: "var(--font-geist-mono), monospace",
-                fontSize: "0.85em",
-              }}
-            >
-              wizardflow.log()
-            </Box>{" "}
-            calls produce a trace like this one. Upload it here or open it
-            straight from the CLI.
-            {/* The privacy note rides on the upload pitch: this is the moment
+            <AlertTitle>Now replay your own agent</AlertTitle>
+            WizardFlow is an open source Python SDK. Add a few lines to your
+            agent and you get a replay like this one. Open the file here or
+            from the command line.
+            {/* The privacy note rides on the open-a-file pitch: this is the moment
                 the "where does my trace go?" question forms, and deep-link
                 visitors never saw the welcome dialog's longer version. */}
             <Typography
               variant="caption"
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.5,
-                mt: 1,
-                opacity: 0.8,
-              }}
+              sx={{ display: "block", mt: 1, opacity: 0.8 }}
             >
-              <LockOutlinedIcon sx={{ fontSize: 14 }} />
               Traces stay on your device and are never sent to a server.
             </Typography>
           </>
         ) : (
           <>
-            <AlertTitle>Demo replay</AlertTitle>
+            <AlertTitle>This is a demo</AlertTitle>
+            WizardFlow shows you, step by step, what an AI agent did.{" "}
             {toast?.flagship
-              ? "You're watching a recorded run of a doctor-consultation agent."
-              : "You're watching a recorded agent run."}{" "}
-            Click any node in the graph and the inspector panel shows exactly
-            what that node logged at each step.
+              ? "This doctor consultation is a made-up example and not medical advice."
+              : "The run you see here is a made-up example."}{" "}
+            Click any node to see what it logged.
           </>
         )}
         {/* Footer only when both parts exist. Wizard-style navigation:

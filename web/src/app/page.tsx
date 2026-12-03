@@ -1367,6 +1367,7 @@ export default function Home() {
                 arrangeMode={graphArrangeMode}
                 onArrangeModeChange={setGraphArrangeMode}
                 nodeKinds={nodeKinds}
+                isDemo={!!currentExampleId}
               />
             ) : urlTraceError ? (
               <TraceLoadError message={urlTraceError} />

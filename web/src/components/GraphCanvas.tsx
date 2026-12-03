@@ -14,6 +14,8 @@ import {
   type NodeMouseHandler,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import Chip from "@mui/material/Chip";
+import Tooltip from "@mui/material/Tooltip";
 import { useColorScheme } from "@mui/material/styles";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
@@ -59,6 +61,8 @@ type GraphCanvasProps = {
   nodeKinds?: ReadonlyMap<string, string>;
   /** Nodes whose latest visit failed, with the error text. */
   nodeErrors?: ReadonlyMap<string, string>;
+  /** Marks a bundled example, so its content isn't taken for a real run. */
+  isDemo?: boolean;
 };
 
 type BuildArgs = {
@@ -161,6 +165,7 @@ export default function GraphCanvas({
   onArrangeModeChange,
   nodeKinds,
   nodeErrors,
+  isDemo = false,
 }: GraphCanvasProps) {
   const { mode, systemMode } = useColorScheme();
   const isDark = (mode === "system" ? systemMode : mode) !== "light";
@@ -327,6 +332,23 @@ export default function GraphCanvas({
           color={isDark ? "#23272e" : "#d8dce2"}
         />
         <Controls showInteractive={false} />
+        {isDemo && (
+          <Panel position="top-left">
+            <Tooltip
+              title="Made-up example data that shows how WizardFlow works. Record your own agent with the Python SDK to replay it here."
+              enterTouchDelay={0}
+            >
+              <Chip
+                label="Demo"
+                size="small"
+                variant="outlined"
+                tabIndex={0}
+                // Opaque: the graph can pan underneath.
+                sx={{ bgcolor: "background.paper" }}
+              />
+            </Tooltip>
+          </Panel>
+        )}
         <Panel
           position="top-right"
           className="react-flow__controls"

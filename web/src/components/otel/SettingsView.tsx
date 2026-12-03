@@ -711,6 +711,9 @@ function AboutSection({ meta }: { meta: ApiMeta }) {
       <SettingRow label="Online viewer" hint="Replays a run file in the browser; nothing is uploaded.">
         <ExternalLink href="https://getwizardflow.com">getwizardflow.com</ExternalLink>
       </SettingRow>
+      <SettingRow label="Why WizardFlow?" hint="What it's for, and when another tool fits better.">
+        <ExternalLink href="https://getwizardflow.com/why-wizardflow">getwizardflow.com/why-wizardflow</ExternalLink>
+      </SettingRow>
     </>
   );
 }
