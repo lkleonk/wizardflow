@@ -6,7 +6,7 @@ file at a time or many runs and OpenTelemetry traces in a local dashboard.
 **Website: [getwizardflow.com](https://getwizardflow.com) · ▶ Live demo:
 [watch an example run replay](https://getwizardflow.com/?example=doctor-consultation)**
 
-![WizardFlow replaying an agent run](sdk/python/assets/demo.gif)
+![WizardFlow replaying an agent run](sdk/python/assets/demo-light.gif)
 
 WizardFlow has two halves that share one file format (`AgentTrace` JSONL):
 
@@ -80,7 +80,7 @@ graph beside it, GenAI messages and token counts, and a receiver on
 wizardflow dashboard run.jsonl   # import a run, then open the dashboard
 ```
 
-![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](sdk/python/assets/dashboard.png)
+![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](sdk/python/assets/dashboard-light.png)
 
 See the [dashboard guide](sdk/python/docs/otel-dashboard.md).
 

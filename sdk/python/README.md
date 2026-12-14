@@ -9,7 +9,7 @@ processed entirely in the browser, so nothing is uploaded. You can also replay i
 locally with `wizardflow replay`, or collect many runs, and the traces and logs
 of any app with OpenTelemetry, in a local dashboard: `wizardflow dashboard`.
 
-![WizardFlow replaying an agent run](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/demo.gif)
+![WizardFlow replaying an agent run](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/demo-light.gif)
 
 ▶ **[Watch this run replay](https://getwizardflow.com/?example=doctor-consultation)**
 
@@ -124,7 +124,7 @@ graph beside it, GenAI messages and token counts, and a receiver on
 wizardflow dashboard run.jsonl   # import a run, then open the dashboard
 ```
 
-![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/dashboard.png)
+![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/dashboard-light.png)
 
 See the [dashboard guide](https://github.com/lkleonk/wizardflow/blob/main/sdk/python/docs/otel-dashboard.md).
 

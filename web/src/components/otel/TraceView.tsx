@@ -58,7 +58,7 @@ import {
 import { keyMatches, setDisplayPrefs, useDisplayPrefs, type DisplayPrefs } from "@/utils/otelDisplay";
 import { goTo, isReplayUrl, otelHref, replayHref, replayUrlAt, type OtelRoute } from "@/utils/otelRoute";
 import type { ExecutionPickerProps } from "./ExecutionPicker";
-import OtelHeader, { executionCrumbs } from "./OtelHeader";
+import OtelHeader, { executionCrumbs, useCompactHeaderActions } from "./OtelHeader";
 import { LoadError, Loading, Mono, SeverityChip, TraceBadges, graphSource } from "./OtelBits";
 import SpanSearchDialog from "./SpanSearchDialog";
 
@@ -281,24 +281,14 @@ function TraceDetail({
               </IconButton>
             </Tooltip>
             {replayable && (
-              <Tooltip
+              <OpenReplayAction
+                href={replay}
                 title={
                   trace.conversationId
                     ? `Open conversation ${trace.conversationId} in graph replay`
                     : "Open this execution in graph replay"
                 }
-              >
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="secondary"
-                  startIcon={<AccountTreeOutlinedIcon />}
-                  href={replay}
-                  sx={{ whiteSpace: "nowrap" }}
-                >
-                  Open graph replay
-                </Button>
-              </Tooltip>
+              />
             )}
           </Box>
         }
@@ -383,6 +373,34 @@ function TraceDetail({
 }
 
 /** Crumbs after "Traces": the conversation, then which execution this is. */
+/**
+ * The header's way into the graph replay: a labelled button, or just its icon
+ * when the header is too narrow for the label (the tooltip still says it all).
+ */
+function OpenReplayAction({ href, title }: { href: string; title: string }) {
+  const compact = useCompactHeaderActions();
+  return (
+    <Tooltip title={title}>
+      {compact ? (
+        <IconButton size="small" color="secondary" href={href} aria-label="Open graph replay">
+          <AccountTreeOutlinedIcon fontSize="small" />
+        </IconButton>
+      ) : (
+        <Button
+          size="small"
+          variant="outlined"
+          color="secondary"
+          startIcon={<AccountTreeOutlinedIcon />}
+          href={href}
+          sx={{ whiteSpace: "nowrap" }}
+        >
+          Open graph replay
+        </Button>
+      )}
+    </Tooltip>
+  );
+}
+
 function traceTrail(
   detail: ApiTraceDetail,
   project: string,

@@ -1,3 +1,4 @@
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import IconButton from "@mui/material/IconButton";
@@ -85,9 +86,64 @@ export function executionCrumbs({
   return crumbs;
 }
 
+// Whether the header's actions should drop their text labels, because the
+// crumbs and the labelled actions don't fit on one row.
+const CompactActionsContext = createContext(false);
+
+/** True inside an OtelHeader too narrow for labelled actions. */
+export function useCompactHeaderActions(): boolean {
+  return useContext(CompactActionsContext);
+}
+
+// The gap between the crumbs and the actions: `gap: 1` on the row.
+const ROW_GAP_PX = 8;
+
+/**
+ * Decides the compact mode: compact when the crumbs plus the actions at their
+ * labelled width would overflow the row, so they'd wrap onto a second line
+ * that holds only a couple of buttons. The labelled width is remembered while
+ * the labels show, because once compact the actions can't tell it any more;
+ * that memory is also what keeps the mode from flipping back and forth.
+ */
+function useCompactActions() {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const crumbsRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const labelledWidth = useRef(0);
+  const compactRef = useRef(false);
+  const [compact, setCompact] = useState(false);
+
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const crumbs = crumbsRef.current;
+    const actions = actionsRef.current;
+    if (!row || !crumbs || !actions) return;
+    const check = () => {
+      if (!compactRef.current) labelledWidth.current = actions.scrollWidth;
+      const style = getComputedStyle(row);
+      const available =
+        row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const next = crumbs.scrollWidth + ROW_GAP_PX + labelledWidth.current > available;
+      if (next !== compactRef.current) {
+        compactRef.current = next;
+        setCompact(next);
+      }
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    observer.observe(crumbs);
+    observer.observe(actions);
+    return () => observer.disconnect();
+  }, []);
+
+  return { rowRef, crumbsRef, actionsRef, compact };
+}
+
 /**
  * The dashboard's top row. The trace page renders it itself, because only it
- * knows the conversation and execution for `trail`.
+ * knows the conversation and execution for `trail`. Actions that read
+ * `useCompactHeaderActions()` turn icon-only when the row runs out of room.
  */
 export default function OtelHeader({
   route,
@@ -106,8 +162,10 @@ export default function OtelHeader({
   projectLabel?: React.ReactNode;
   live?: boolean;
 }) {
+  const { rowRef, crumbsRef, actionsRef, compact } = useCompactActions();
   return (
     <Box
+      ref={rowRef}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -117,8 +175,12 @@ export default function OtelHeader({
         flexWrap: "wrap",
       }}
     >
-      <OtelCrumbs route={route} projects={projects} trail={trail} projectLabel={projectLabel} live={live} />
-      {actions}
+      <Box ref={crumbsRef} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+        <OtelCrumbs route={route} projects={projects} trail={trail} projectLabel={projectLabel} live={live} />
+      </Box>
+      <Box ref={actionsRef} sx={{ ml: "auto", display: "flex", alignItems: "center" }}>
+        <CompactActionsContext.Provider value={compact}>{actions}</CompactActionsContext.Provider>
+      </Box>
     </Box>
   );
 }

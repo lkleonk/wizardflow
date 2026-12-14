@@ -16,9 +16,11 @@ import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import KeyboardDoubleArrowLeftIcon from "@mui/icons-material/KeyboardDoubleArrowLeft";
 import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import { LivePulse } from "@/components/LiveDot";
+import TutorialDialog from "@/components/TutorialDialog";
 import { TOOLTIP_TIMING } from "@/theme/muiTheme";
 import type { ApiReceiver } from "@/types/otelstore";
 import { apiPath, sendApi } from "@/utils/otelApi";
@@ -98,6 +100,7 @@ function SidebarBody({
   const [fileInput, setFileInput] = useState<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   // "Import a run": the same import as `wizardflow db import`, done by the
   // local server, then on to the project it went into.
   const importFile = async (file: File | undefined) => {
@@ -337,7 +340,17 @@ function SidebarBody({
           go({ view: "settings", project: route.project, scope: project }),
           active === "settings"
         )}
+        {/* The website's "Get started" dialog, opened on the dashboard's tab. */}
+        {iconItem("Tutorial", <MenuBookOutlinedIcon fontSize="small" />, {
+          onClick: () => setTutorialOpen(true),
+        })}
       </List>
+      <TutorialDialog
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        initialTab="dashboard"
+        where="dashboard"
+      />
       <input
         ref={setFileInput}
         type="file"

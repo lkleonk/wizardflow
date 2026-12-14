@@ -35,7 +35,7 @@ import PlaybackControls, {
 } from "@/components/PlaybackControls";
 import ReplaceFlowDialog from "@/components/ReplaceFlowDialog";
 import SearchDialog, { type SearchHit } from "@/components/SearchDialog";
-import TutorialDialog from "@/components/TutorialDialog";
+import TutorialDialog, { type TutorialTab } from "@/components/TutorialDialog";
 import WelcomeDialog from "@/components/WelcomeDialog";
 import { emptyTrace, exampleFlows, type ExampleFlow } from "@/data";
 import type { AgentTraceFile } from "@/types/agenttrace";
@@ -264,6 +264,22 @@ export default function Home() {
     return !!id && exampleFlows.some((flow) => flow.id === id);
   });
 
+  // `?tutorial` (or `?tutorial=dashboard`) opens the Get started dialog on that
+  // tab: a link for posts and newsletters that leads with setup rather than a
+  // demo. Website only, since elsewhere the dialog isn't offered, and a trace
+  // or example in the same link wins. Read during the first render for the
+  // same reason as the example deep link above: the welcome dialog must never
+  // flash in front of it. Hydration-safe too, as both uses only matter once a
+  // dialog is open, and the server renders them closed.
+  const [tutorialDeepLink] = useState<TutorialTab | null>(() => {
+    if (typeof window === "undefined" || !isHostedWizardFlow) return null;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("tutorial") || params.get("trace") || params.get("example")) {
+      return null;
+    }
+    return params.get("tutorial") === "dashboard" ? "dashboard" : "replay";
+  });
+
   // A flow arriving in a moment counts as "a flow is loaded" here, or the
   // welcome dialog flashes in front of it while it lands: a fresh tab has an
   // empty session store, so the dialog would otherwise open on hydration and
@@ -276,8 +292,38 @@ export default function Home() {
     !savedFlow &&
     !isLoadingUrlTrace &&
     !loadingExampleId &&
-    !exampleDeepLinkPending;
+    !exampleDeepLinkPending &&
+    !tutorialDeepLink;
+  // The header title reopens the welcome as the app's start screen, also over
+  // a loaded flow. Every way out of it clears this, since a loaded flow alone
+  // no longer closes it.
+  const [welcomeReopened, setWelcomeReopened] = useState(false);
+  const closeWelcome = useCallback(() => {
+    setWelcomeDismissed();
+    setWelcomeReopened(false);
+  }, []);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+
+  // Open the `?tutorial` deep link once, after hydration. Like the welcome's own
+  // "open the tutorial" path, it counts as the visitor's first choice. The
+  // param is then dropped, so a refresh doesn't reopen the dialog. Deferred to
+  // a microtask so the effect body itself doesn't set state; a StrictMode
+  // double-mount cancels the first queue and opens it once.
+  useEffect(() => {
+    if (!tutorialDeepLink) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setWelcomeDismissed();
+      setTutorialOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tutorial");
+      window.history.replaceState(null, "", url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tutorialDeepLink]);
 
   // First arrival in graph replay from the dashboard: explain the execution
   // strip and offer the span waterfall back. Read after hydration (the server
@@ -507,6 +553,11 @@ export default function Home() {
   const openGallery = useCallback(() => {
     setDemoToast(null);
     setGalleryOpen(true);
+  }, []);
+  const openHome = useCallback(() => {
+    setDemoToast(null);
+    setIsPlaying(false);
+    setWelcomeReopened(true);
   }, []);
   useSearchHotkey(hasFlow, openSearch);
 
@@ -1221,23 +1272,27 @@ export default function Home() {
         </Backdrop>
 
         <WelcomeDialog
-          open={welcomeOpen}
-          onDismiss={() => setWelcomeDismissed()}
-          onUploadLoad={handleUploadLoad}
-          onWatchDemo={() =>
+          open={welcomeOpen || welcomeReopened}
+          onDismiss={closeWelcome}
+          onUploadLoad={(loaded) => {
+            setWelcomeReopened(false);
+            handleUploadLoad(loaded);
+          }}
+          onWatchDemo={() => {
+            setWelcomeReopened(false);
             requestExample({
               flow: flagshipExample,
               options: { autoplay: true, playThrough: true },
               toast: { step: 1, flagship: true, withSdkPitch: true },
-            })
-          }
+            });
+          }}
           watchDemoLoading={isFlagshipLoading}
           onOpenTutorial={() => {
-            setWelcomeDismissed();
+            closeWelcome();
             setTutorialOpen(true);
           }}
           onBrowseExamples={() => {
-            setWelcomeDismissed();
+            closeWelcome();
             setGalleryOpen(true);
           }}
         />
@@ -1281,6 +1336,7 @@ export default function Home() {
 
         <TutorialDialog
           open={tutorialOpen}
+          initialTab={tutorialDeepLink ?? "replay"}
           onClose={() => setTutorialOpen(false)}
           onWatchDemo={() => {
             setTutorialOpen(false);
@@ -1320,6 +1376,7 @@ export default function Home() {
           onOpenGallery={openGallery}
           onUploadLoad={handleUploadLoad}
           onOpenTutorial={openTutorial}
+          onOpenHome={chrome.demoGuide ? openHome : undefined}
           onOpenSearch={openSearch}
           isDarkMode={isDarkMode}
           onToggleColorMode={toggleColorMode}

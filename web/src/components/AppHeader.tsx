@@ -77,6 +77,8 @@ type AppHeaderProps = {
   onOpenGallery: () => void;
   onUploadLoad: (trace: AgentTraceFile) => void;
   onOpenTutorial: () => void;
+  /** Reopens the start screen; the title is plain text when unset. */
+  onOpenHome?: () => void;
   onOpenSearch: () => void;
   isDarkMode: boolean;
   onToggleColorMode: () => void;
@@ -206,6 +208,7 @@ export default function AppHeader({
   onOpenGallery,
   onUploadLoad,
   onOpenTutorial,
+  onOpenHome,
   onOpenSearch,
   isDarkMode,
   onToggleColorMode,
@@ -272,12 +275,44 @@ export default function AppHeader({
             <DashboardCrumbs trace={trace} view={dashboardView} back={dashboardHref} live={isLiveWatching} />
           ) : (
             <>
-              <Typography
-                variant="h6"
-                sx={{ flexShrink: 0, fontWeight: 600, letterSpacing: -0.2 }}
-              >
-                WizardFlow
-              </Typography>
+              {onOpenHome ? (
+                // The app is the homepage, so "home" is its start screen: the
+                // welcome dialog, over whatever flow is loaded.
+                <Tooltip title="Start screen">
+                  <Typography
+                    component="button"
+                    type="button"
+                    variant="h6"
+                    onClick={onOpenHome}
+                    sx={{
+                      flexShrink: 0,
+                      fontWeight: 600,
+                      letterSpacing: -0.2,
+                      p: 0,
+                      border: 0,
+                      bgcolor: "transparent",
+                      color: "inherit",
+                      cursor: "pointer",
+                      "&:hover": { color: "primary.main" },
+                      "&:focus-visible": {
+                        outline: "2px solid",
+                        outlineColor: "primary.main",
+                        outlineOffset: 2,
+                        borderRadius: 0.5,
+                      },
+                    }}
+                  >
+                    WizardFlow
+                  </Typography>
+                </Tooltip>
+              ) : (
+                <Typography
+                  variant="h6"
+                  sx={{ flexShrink: 0, fontWeight: 600, letterSpacing: -0.2 }}
+                >
+                  WizardFlow
+                </Typography>
+              )}
               {trace.name && (
                 <>
                   <Typography component="span" color="text.secondary">

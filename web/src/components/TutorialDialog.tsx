@@ -14,6 +14,8 @@ import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import dashboardDark from "@/assets/tutorial/dashboard-dark.webp";
+import dashboardLight from "@/assets/tutorial/dashboard-light.webp";
 
 const connectGraphExample = `import wizardflow
 
@@ -56,7 +58,15 @@ type TutorialDialogProps = {
   onWatchDemo?: () => void;
   /** The tab shown when the dialog first opens. */
   initialTab?: TutorialTab;
+  /**
+   * Where it's opened: the website, or the local dashboard, whose wording
+   * points at its own import and drops the hosted site's data promise.
+   */
+  where?: "website" | "dashboard";
 };
+
+const DASHBOARD_LOCAL_DATA =
+  "The dashboard is served from your machine and reads only its own database file. Nothing is sent anywhere unless you export it.";
 
 function CodeBlock({ children }: { children: string }) {
   return (
@@ -217,9 +227,11 @@ export function LocalDataDetails() {
 function ReplayTab({
   cliExpanded,
   onToggleCli,
+  inDashboard,
 }: {
   cliExpanded: boolean;
   onToggleCli: () => void;
+  inDashboard: boolean;
 }) {
   return (
     <>
@@ -249,8 +261,9 @@ function ReplayTab({
       </Step>
       <Step title="4. Replay the JSONL">
         <Body>
-          Upload the generated .jsonl file here, or open it locally from the
-          command line:
+          {inDashboard
+            ? "Add the generated .jsonl file with Import a run in the sidebar, or open it on its own from the command line:"
+            : "Upload the generated .jsonl file here, or open it locally from the command line:"}
         </Body>
         <CodeBlock>wizardflow replay run.jsonl</CodeBlock>
         <Expander
@@ -275,6 +288,42 @@ function ReplayTab({
   );
 }
 
+const DASHBOARD_ALT =
+  "The WizardFlow dashboard: a span waterfall, the agent's graph, and the span inspector";
+
+/**
+ * The dashboard in the dialog's own color scheme. Both images are in the page
+ * and CSS hides the other one, so the static HTML is already right before
+ * hydration; a hidden lazy image isn't fetched.
+ */
+function DashboardScreenshot() {
+  const image = (src: { src: string; width: number; height: number }, dark: boolean) => (
+    <Box
+      component="img"
+      src={src.src}
+      width={src.width}
+      height={src.height}
+      alt={DASHBOARD_ALT}
+      loading="lazy"
+      sx={(theme) => ({
+        display: dark ? "none" : "block",
+        width: "100%",
+        height: "auto",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        ...theme.applyStyles("dark", { display: dark ? "block" : "none" }),
+      })}
+    />
+  );
+  return (
+    <>
+      {image(dashboardLight, false)}
+      {image(dashboardDark, true)}
+    </>
+  );
+}
+
 function DashboardTab({
   liveExpanded,
   onToggleLive,
@@ -289,6 +338,7 @@ function DashboardTab({
         traces, logs, and every span. It runs on your machine, stores everything
         in one SQLite file, and needs no account or collector.
       </Body>
+      <DashboardScreenshot />
       <Step title="1. Install and open the dashboard">
         <CodeBlock>{"pip install wizardflow\nwizardflow dashboard"}</CodeBlock>
         <Body>
@@ -362,7 +412,9 @@ export default function TutorialDialog({
   onClose,
   onWatchDemo,
   initialTab = "replay",
+  where = "website",
 }: TutorialDialogProps) {
+  const inDashboard = where === "dashboard";
   const [tab, setTab] = useState<TutorialTab>(initialTab);
   const [cliExpanded, setCliExpanded] = useState(false);
   const [liveExpanded, setLiveExpanded] = useState(false);
@@ -445,6 +497,7 @@ export default function TutorialDialog({
             <ReplayTab
               cliExpanded={cliExpanded}
               onToggleCli={() => setCliExpanded((expanded) => !expanded)}
+              inDashboard={inDashboard}
             />
           ) : (
             <DashboardTab
@@ -456,13 +509,10 @@ export default function TutorialDialog({
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
               Local data
             </Typography>
-            {tab === "replay" ? (
+            {tab === "replay" && !inDashboard ? (
               <LocalDataDetails />
             ) : (
-              <Body>
-                The dashboard is served from your machine and reads only its own
-                database file. Nothing is sent anywhere unless you export it.
-              </Body>
+              <Body>{DASHBOARD_LOCAL_DATA}</Body>
             )}
           </Box>
         </Box>
