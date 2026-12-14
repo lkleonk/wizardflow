@@ -4,9 +4,13 @@ Replay and inspect AI agent runs as messages moving through a graph, one run
 file at a time or many runs and OpenTelemetry traces in a local dashboard.
 
 **Website: [getwizardflow.com](https://getwizardflow.com) · ▶ Live demo:
-[watch an example run replay](https://getwizardflow.com/?example=doctor-consultation)**
+[watch an example run replay](https://getwizardflow.com/?example=degree-consultant) ·
+[Get started](https://getwizardflow.com/?tutorial)**
 
-![WizardFlow replaying an agent run](sdk/python/assets/demo-dark.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sdk/python/assets/replay-dark.png">
+  <img alt="WizardFlow replaying an agent run on its graph" src="sdk/python/assets/replay-light.png">
+</picture>
 
 WizardFlow has two halves that share one file format (`AgentTrace` JSONL):
 
@@ -80,7 +84,10 @@ graph beside it, GenAI messages and token counts, and a receiver on
 wizardflow dashboard run.jsonl   # import a run, then open the dashboard
 ```
 
-![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](sdk/python/assets/dashboard-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sdk/python/assets/dashboard-dark.png">
+  <img alt="The WizardFlow dashboard: a span waterfall, the graph, and the span inspector" src="sdk/python/assets/dashboard-light.png">
+</picture>
 
 See the [dashboard guide](sdk/python/docs/otel-dashboard.md).
 

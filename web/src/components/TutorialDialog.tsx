@@ -16,6 +16,8 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import dashboardDark from "@/assets/tutorial/dashboard-dark.webp";
 import dashboardLight from "@/assets/tutorial/dashboard-light.webp";
+import replayDark from "@/assets/tutorial/replay-dark.webp";
+import replayLight from "@/assets/tutorial/replay-light.webp";
 
 const connectGraphExample = `import wizardflow
 
@@ -240,6 +242,7 @@ function ReplayTab({
         one workflow execution at a time into a JSONL file, then replay that
         run. No server, no database, no account.
       </Body>
+      <ThemedScreenshot light={replayLight} dark={replayDark} alt={REPLAY_ALT} />
       <Step title="1. Install">
         <CodeBlock>pip install wizardflow</CodeBlock>
       </Step>
@@ -288,22 +291,34 @@ function ReplayTab({
   );
 }
 
+const REPLAY_ALT =
+  "A graph replay: the agent's graph with the current node highlighted, the inspector, and the playback controls";
 const DASHBOARD_ALT =
   "The WizardFlow dashboard: a span waterfall, the agent's graph, and the span inspector";
 
+type StaticImage = { src: string; width: number; height: number };
+
 /**
- * The dashboard in the dialog's own color scheme. Both images are in the page
+ * A screenshot in the dialog's own color scheme. Both images are in the page
  * and CSS hides the other one, so the static HTML is already right before
  * hydration; a hidden lazy image isn't fetched.
  */
-function DashboardScreenshot() {
-  const image = (src: { src: string; width: number; height: number }, dark: boolean) => (
+function ThemedScreenshot({
+  light,
+  dark,
+  alt,
+}: {
+  light: StaticImage;
+  dark: StaticImage;
+  alt: string;
+}) {
+  const image = (src: StaticImage, dark: boolean) => (
     <Box
       component="img"
       src={src.src}
       width={src.width}
       height={src.height}
-      alt={DASHBOARD_ALT}
+      alt={alt}
       loading="lazy"
       sx={(theme) => ({
         display: dark ? "none" : "block",
@@ -318,8 +333,8 @@ function DashboardScreenshot() {
   );
   return (
     <>
-      {image(dashboardLight, false)}
-      {image(dashboardDark, true)}
+      {image(light, false)}
+      {image(dark, true)}
     </>
   );
 }
@@ -338,7 +353,7 @@ function DashboardTab({
         traces, logs, and every span. It runs on your machine, stores everything
         in one SQLite file, and needs no account or collector.
       </Body>
-      <DashboardScreenshot />
+      <ThemedScreenshot light={dashboardLight} dark={dashboardDark} alt={DASHBOARD_ALT} />
       <Step title="1. Install and open the dashboard">
         <CodeBlock>{"pip install wizardflow\nwizardflow dashboard"}</CodeBlock>
         <Body>

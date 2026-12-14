@@ -9,9 +9,13 @@ processed entirely in the browser, so nothing is uploaded. You can also replay i
 locally with `wizardflow replay`, or collect many runs, and the traces and logs
 of any app with OpenTelemetry, in a local dashboard: `wizardflow dashboard`.
 
-![WizardFlow replaying an agent run](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/demo-dark.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/replay-dark.png">
+  <img alt="WizardFlow replaying an agent run on its graph" src="https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/replay-light.png">
+</picture>
 
-▶ **[Watch this run replay](https://getwizardflow.com/?example=doctor-consultation)**
+▶ **[Watch an example replay](https://getwizardflow.com/?example=degree-consultant)** ·
+**[Get started](https://getwizardflow.com/?tutorial)**
 
 ## Why WizardFlow?
 
@@ -124,7 +128,10 @@ graph beside it, GenAI messages and token counts, and a receiver on
 wizardflow dashboard run.jsonl   # import a run, then open the dashboard
 ```
 
-![The WizardFlow dashboard: a span waterfall, the graph, and the span inspector](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/dashboard-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/dashboard-dark.png">
+  <img alt="The WizardFlow dashboard: a span waterfall, the graph, and the span inspector" src="https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/dashboard-light.png">
+</picture>
 
 See the [dashboard guide](https://github.com/lkleonk/wizardflow/blob/main/sdk/python/docs/otel-dashboard.md).
 
