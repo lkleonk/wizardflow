@@ -16,9 +16,9 @@ import CloseIcon from "@mui/icons-material/Close";
  */
 export type DemoToastState = {
   step: 1 | 2;
-  // Doctor-specific wording for the flagship demo, generic otherwise
-  // (a deep link can point at any bundled example).
-  flagship: boolean;
+  // Doctor-specific wording ("not medical advice") for the doctor
+  // consultation, generic for every other example.
+  medical: boolean;
   // The welcome dialog and `?example=` deep links show both parts; the
   // tutorial's demo button only part 1 (its viewer just came from the
   // tutorial the SDK pitch links to).
@@ -109,7 +109,7 @@ export default function DemoExplainerToast({
           <>
             <AlertTitle>This is a demo</AlertTitle>
             WizardFlow shows you, step by step, what an AI agent did.{" "}
-            {toast?.flagship
+            {toast?.medical
               ? "This doctor consultation is a made-up example and not medical advice."
               : "The run you see here is a made-up example."}{" "}
             Click any node to see what it logged.

@@ -95,11 +95,12 @@ const PLAYBACK_INTERVAL_MS = 1200;
 const MOBILE_FOOTER_RESERVED_HEIGHT = "168px";
 const MOBILE_GRAPH_CHROME_HEIGHT = "274px";
 
-// The flow behind "Watch a demo replay" (welcome + tutorial) and the default
-// the docs deep-link to: the most approachable bundled example — a simulated
-// doctor's visit whose story (interview, diagnosis, allergy-checked
-// prescription, overnight lab results) needs no developer vocabulary.
-const FLAGSHIP_EXAMPLE_ID = "doctor-consultation";
+// The flow behind "Watch a demo replay" (welcome + tutorial): a degree-
+// consulting bot whose scope classifier fans out to four branches, so a few
+// messages show branching, tool nodes and a fixed off-topic reply.
+const FLAGSHIP_EXAMPLE_ID = "degree-consultant";
+// The one example whose toast adds a "not medical advice" note.
+const MEDICAL_EXAMPLE_ID = "doctor-consultation";
 const flagshipExample =
   exampleFlows.find((flow) => flow.id === FLAGSHIP_EXAMPLE_ID) ?? exampleFlows[0];
 
@@ -1006,7 +1007,7 @@ export default function Home() {
           // get the full explainer toast.
           setDemoToast({
             step: 1,
-            flagship: example.id === FLAGSHIP_EXAMPLE_ID,
+            medical: example.id === MEDICAL_EXAMPLE_ID,
             withSdkPitch: true,
           });
         }
@@ -1283,7 +1284,7 @@ export default function Home() {
             requestExample({
               flow: flagshipExample,
               options: { autoplay: true, playThrough: true },
-              toast: { step: 1, flagship: true, withSdkPitch: true },
+              toast: { step: 1, medical: flagshipExample.id === MEDICAL_EXAMPLE_ID, withSdkPitch: true },
             });
           }}
           watchDemoLoading={isFlagshipLoading}
@@ -1343,7 +1344,7 @@ export default function Home() {
             requestExample({
               flow: flagshipExample,
               options: { autoplay: true, playThrough: true },
-              toast: { step: 1, flagship: true, withSdkPitch: false },
+              toast: { step: 1, medical: flagshipExample.id === MEDICAL_EXAMPLE_ID, withSdkPitch: false },
             });
           }}
         />

@@ -9,7 +9,7 @@ processed entirely in the browser, so nothing is uploaded. You can also replay i
 locally with `wizardflow replay`, or collect many runs, and the traces and logs
 of any app with OpenTelemetry, in a local dashboard: `wizardflow dashboard`.
 
-![WizardFlow replaying an agent run](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/demo-light.gif)
+![WizardFlow replaying an agent run](https://raw.githubusercontent.com/lkleonk/wizardflow/main/sdk/python/assets/demo-dark.gif)
 
 ▶ **[Watch this run replay](https://getwizardflow.com/?example=doctor-consultation)**
 

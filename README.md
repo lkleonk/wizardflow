@@ -6,7 +6,7 @@ file at a time or many runs and OpenTelemetry traces in a local dashboard.
 **Website: [getwizardflow.com](https://getwizardflow.com) · ▶ Live demo:
 [watch an example run replay](https://getwizardflow.com/?example=doctor-consultation)**
 
-![WizardFlow replaying an agent run](sdk/python/assets/demo-light.gif)
+![WizardFlow replaying an agent run](sdk/python/assets/demo-dark.gif)
 
 WizardFlow has two halves that share one file format (`AgentTrace` JSONL):
 
