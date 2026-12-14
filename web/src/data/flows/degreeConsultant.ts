@@ -147,7 +147,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
   name: "degree_consultant.jsonl",
   meta: {
     source: "langgraph",
-    createdAt: "2026-07-01T10:00:00Z",
+    createdAt: "2026-07-01T10:05:00Z",
     description:
       "A degree-consulting bot for a CS Master's program. A scope classifier " +
       "fans each student message out to one of four branches: an off-topic " +
@@ -217,51 +217,11 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
   messages: [
     {
       id: "msg-1",
-      label: "Off-topic",
-      meta: { message_type: "off_topic", outcome: "redirected", latency_ms: 3400 },
-      steps: [
-        {
-          id: "m1-s1",
-          nodeId: "scope_classifier",
-          timestamp: "2026-07-01T10:00:00.000Z",
-          payloads: [
-            { label: "user_input", value: "can you write me a poem about summer break instead?" },
-            {
-              label: "llm_input",
-              value: {
-                prompt: CLASSIFIER_SYSTEM,
-                msg: "Latest user message:\ncan you write me a poem about summer break instead?",
-              },
-            },
-            { label: "llm_output", value: '{\n  "message_type": "off_topic"\n}' },
-          ],
-        },
-        {
-          id: "m1-s2",
-          nodeId: "offtopic",
-          timestamp: "2026-07-01T10:00:03.400Z",
-          payloads: [
-            {
-              label: "node_input",
-              value: {
-                msg: "User message:\ncan you write me a poem about summer break instead?",
-              },
-            },
-            {
-              label: "node_output",
-              value: { message: OFFTOPIC_RESPONSE },
-            },
-          ],
-        },
-      ],
-    },
-    {
-      id: "msg-2",
       label: "Degree question",
       meta: { message_type: "degree_question", outcome: "answered", latency_ms: 4800 },
       steps: [
         {
-          id: "m2-s1",
+          id: "m1-s1",
           nodeId: "scope_classifier",
           timestamp: "2026-07-01T10:05:00.000Z",
           payloads: [
@@ -281,7 +241,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m2-s2",
+          id: "m1-s2",
           nodeId: "answer_composer",
           timestamp: "2026-07-01T10:05:04.800Z",
           payloads: [
@@ -306,12 +266,12 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
       ],
     },
     {
-      id: "msg-3",
+      id: "msg-2",
       label: "Course lookup",
       meta: { message_type: "course_offering_question", outcome: "answered", courses_found: 2, latency_ms: 5200 },
       steps: [
         {
-          id: "m3-s1",
+          id: "m2-s1",
           nodeId: "scope_classifier",
           timestamp: "2026-07-01T10:10:00.000Z",
           payloads: [
@@ -327,7 +287,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m3-s2",
+          id: "m2-s2",
           nodeId: "course_key_selector",
           timestamp: "2026-07-01T10:10:04.100Z",
           payloads: [
@@ -345,7 +305,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m3-s3",
+          id: "m2-s3",
           nodeId: "course_lookup",
           timestamp: "2026-07-01T10:10:04.900Z",
           payloads: [
@@ -366,7 +326,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m3-s4",
+          id: "m2-s4",
           nodeId: "answer_composer",
           timestamp: "2026-07-01T10:10:05.200Z",
           payloads: [
@@ -392,12 +352,12 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
       ],
     },
     {
-      id: "msg-4",
+      id: "msg-3",
       label: "Plan check",
       meta: { message_type: "plan_check", outcome: "issues found", rule_violations: 1, latency_ms: 6400 },
       steps: [
         {
-          id: "m4-s1",
+          id: "m3-s1",
           nodeId: "scope_classifier",
           timestamp: "2026-07-01T10:15:00.000Z",
           payloads: [
@@ -421,7 +381,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m4-s2",
+          id: "m3-s2",
           nodeId: "study_plan_parser",
           timestamp: "2026-07-01T10:15:05.600Z",
           payloads: [
@@ -451,7 +411,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m4-s3",
+          id: "m3-s3",
           nodeId: "rule_checker",
           timestamp: "2026-07-01T10:15:05.900Z",
           payloads: [
@@ -481,7 +441,7 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
           ],
         },
         {
-          id: "m4-s4",
+          id: "m3-s4",
           nodeId: "answer_composer",
           timestamp: "2026-07-01T10:15:06.400Z",
           payloads: [
@@ -503,6 +463,46 @@ export const degreeConsultantTrace: AgentTraceFile = decorateExampleTrace({
               label: "llm_output",
               value:
                 '{\n  "message": "- Softwareprojekt count (2) and Bachelor-module LP (8) are both within limits.\\n- Distributed Systems Project B already fills the 10 LP elective pool, so there\'s no room left there for an overflow academic-writing module.\\n- Your specialization is theoretical CS, but it only totals 15 LP — you need at least 30 LP there, so add more theoretical modules or reconsider the specialization.\\n\\n(advisory; official documents and the examination office remain authoritative)"\n}',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "msg-4",
+      label: "Off-topic",
+      meta: { message_type: "off_topic", outcome: "redirected", latency_ms: 3400 },
+      steps: [
+        {
+          id: "m4-s1",
+          nodeId: "scope_classifier",
+          timestamp: "2026-07-01T10:20:00.000Z",
+          payloads: [
+            { label: "user_input", value: "can you write me a poem about summer break instead?" },
+            {
+              label: "llm_input",
+              value: {
+                prompt: CLASSIFIER_SYSTEM,
+                msg: "Latest user message:\ncan you write me a poem about summer break instead?",
+              },
+            },
+            { label: "llm_output", value: '{\n  "message_type": "off_topic"\n}' },
+          ],
+        },
+        {
+          id: "m4-s2",
+          nodeId: "offtopic",
+          timestamp: "2026-07-01T10:20:03.400Z",
+          payloads: [
+            {
+              label: "node_input",
+              value: {
+                msg: "User message:\ncan you write me a poem about summer break instead?",
+              },
+            },
+            {
+              label: "node_output",
+              value: { message: OFFTOPIC_RESPONSE },
             },
           ],
         },
