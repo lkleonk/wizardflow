@@ -7,6 +7,9 @@ export const NODE_HEIGHT = 48;
 
 const COLUMN_GAP = 28; // horizontal space between layers
 const ROW_GAP = 28; // vertical space between nodes in the same layer
+// How close (px, beyond half a node's height) a column-skipping edge may pass
+// a node's center before that node counts as sitting on the edge.
+const SKIP_EDGE_CLEARANCE = 8;
 const LINEAR_SNAKE_THRESHOLD = 6;
 const LINEAR_SNAKE_COLUMNS = 6;
 
@@ -149,5 +152,83 @@ export function layoutGraph(
       });
     });
   }
+  clearSkipEdges(edges, idSet, level, byLevel, positions);
   return positions;
+}
+
+/**
+ * An edge that skips columns (a conditional shortcut, say) is drawn straight
+ * across them, so a node that happens to sit on its line reads as a step the
+ * edge passes through. For each such column, in order, this restacks it with a
+ * gap for every skipping line that would touch one of its nodes, and shifts the
+ * column so the lines run through their gaps. Columns no line touches keep
+ * their place, so most graphs come out exactly as before.
+ *
+ * The line is taken as straight from the source's right side to the target's
+ * left side; React Flow's curve stays close to that in between.
+ */
+function clearSkipEdges(
+  edges: AgentTraceEdge[],
+  idSet: Set<string>,
+  level: Map<string, number>,
+  byLevel: Map<number, string[]>,
+  positions: Map<string, NodePosition>
+): void {
+  const skips = edges.filter(
+    (edge) =>
+      idSet.has(edge.source) &&
+      idSet.has(edge.target) &&
+      level.get(edge.target)! - level.get(edge.source)! >= 2
+  );
+  if (skips.length === 0) return;
+
+  const centerY = (id: string) => positions.get(id)!.y + NODE_HEIGHT / 2;
+  const lvls = [...byLevel.keys()].sort((a, b) => a - b);
+  for (const lvl of lvls) {
+    const columnIds = byLevel.get(lvl)!;
+    const columnX = lvl * (NODE_WIDTH + COLUMN_GAP) + NODE_WIDTH / 2;
+    // Where each skipping line crosses this column's middle.
+    const lanes: number[] = [];
+    for (const edge of skips) {
+      const from = level.get(edge.source)!;
+      const to = level.get(edge.target)!;
+      if (lvl <= from || lvl >= to) continue;
+      const x0 = positions.get(edge.source)!.x + NODE_WIDTH;
+      const x1 = positions.get(edge.target)!.x;
+      const t = (columnX - x0) / (x1 - x0);
+      const y0 = centerY(edge.source);
+      lanes.push(y0 + t * (centerY(edge.target) - y0));
+    }
+    const blocked = lanes.some((laneY) =>
+      columnIds.some(
+        (id) => Math.abs(centerY(id) - laneY) < NODE_HEIGHT / 2 + SKIP_EDGE_CLEARANCE
+      )
+    );
+    if (!blocked) continue;
+
+    // Restack top to bottom: nodes keep their order, and each line gets a gap
+    // of ROW_GAP on either side, placed where it crosses the current stack (a
+    // node level with a line goes below it).
+    type Item = { y: number; node?: string };
+    const items: Item[] = [
+      ...columnIds.map((id): Item => ({ y: centerY(id), node: id })),
+      ...lanes.map((y): Item => ({ y })),
+    ].sort((a, b) => a.y - b.y || (a.node ? 1 : 0) - (b.node ? 1 : 0));
+    let cursor = 0;
+    const laneOffsets: number[] = [];
+    for (const item of items) {
+      if (item.node) {
+        positions.get(item.node)!.y = cursor;
+        cursor += NODE_HEIGHT + ROW_GAP;
+      } else {
+        // The previous node's trailing ROW_GAP is the gap above the line.
+        laneOffsets.push(item.y - cursor);
+        cursor += ROW_GAP;
+      }
+    }
+    // Shift the column so the lines run through their gaps (on average, when
+    // several cross it).
+    const shift = laneOffsets.reduce((sum, d) => sum + d, 0) / laneOffsets.length;
+    for (const id of columnIds) positions.get(id)!.y += shift;
+  }
 }
